@@ -1,5 +1,12 @@
 # Devoteam AI Executive Office — Deployment Guide
 
+> ## ⚠️ NOT AUTHORITATIVE IN THIS REPO — see [`DEPLOYMENT_DEMO.md`](DEPLOYMENT_DEMO.md)
+>
+> This file is inherited from the upstream HRSD project and describes a **different
+> deployment** (144.24.221.58, `/opt/hrsd/`, image tag `:latest`). Do not act on it here.
+> This repo deploys the Devoteam demo to **79.72.13.12** with tag `:rebrand`.
+> Where the two files disagree, `DEPLOYMENT_DEMO.md` wins.
+
 > **Purpose:** Complete reference for containerising the application, setting up CI/CD,
 > and hosting on an OCI Compute VM. Written so any team member can pick up from any point.
 >

@@ -1,25 +1,68 @@
-name: Build & Deploy
+name: Build & Deploy (Devoteam demo)
+
+# Deploys the Devoteam rebrand demo to http://79.72.13.12 on every push to main.
+#
+# This REPLACES the upstream workflow of the same name, which targeted a
+# DIFFERENT deployment (144.24.221.58, /opt/hrsd, tag :latest). That one must
+# never run from this repo — both deployments share the GHCR namespace
+# ghcr.io/mohammadalkhatibext-del, and :latest belongs to the other project.
+# See DEPLOYMENT_DEMO.md.
 
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
   packages: write
 
+# Never let two deploys touch the VM at once; let a newer push supersede a
+# queued older one, but don't cancel a run that is already mutating the VM.
+concurrency:
+  group: deploy-demo
+  cancel-in-progress: false
+
 env:
   REGISTRY: ghcr.io/mohammadalkhatibext-del
-  VM_HOST: 144.24.221.58
+  TAG: rebrand
+  VM_HOST: 79.72.13.12
   VM_USER: ubuntu
+  DEPLOY_DIR: /opt/hrsd-demo
 
 jobs:
   build-and-deploy:
-    name: Build images, push to GHCR, deploy to VM
+    name: Build images, push to GHCR, deploy to demo VM
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v4
+
+      # Fail fast with a readable message rather than an opaque SSH error 15
+      # minutes into a build.
+      - name: Preflight — required secrets present
+        run: |
+          missing=""
+          [ -z "${{ secrets.VM_SSH_PRIVATE_KEY }}" ] && missing="$missing VM_SSH_PRIVATE_KEY"
+          [ -z "${{ secrets.GHCR_TOKEN }}" ]        && missing="$missing GHCR_TOKEN"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secret(s):$missing"
+            echo "Add them under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+          echo "All required secrets present."
+
+      # Guard against the compose TAG default ever regressing to :latest.
+      # docker-compose.yml uses ${TAG:?...}, so an unset TAG aborts — but this
+      # asserts the resolved value too, in case someone edits that file.
+      - name: Assert every image resolves to :rebrand
+        run: |
+          images=$(docker compose config --images)
+          echo "$images"
+          if echo "$images" | grep -qv ':rebrand$'; then
+            echo "::error::An image did not resolve to :rebrand — refusing to push."
+            exit 1
+          fi
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
@@ -28,32 +71,52 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push frontend
+      # Build all four together so the images stay in lockstep — they share the
+      # backend/ source tree, and a partial rebuild leaves them inconsistent.
+      - name: Build and push all images
         run: |
-          docker build -f Dockerfile.frontend -t ${{ env.REGISTRY }}/hrsd-frontend:latest .
-          docker push ${{ env.REGISTRY }}/hrsd-frontend:latest
+          docker compose build
+          docker compose push
 
-      - name: Build and push backend
-        run: |
-          docker build -f Dockerfile.backend -t ${{ env.REGISTRY }}/hrsd-backend:latest .
-          docker push ${{ env.REGISTRY }}/hrsd-backend:latest
-
-      - name: Build and push chunker
-        run: |
-          docker build -f Dockerfile.chunker -t ${{ env.REGISTRY }}/hrsd-chunker:latest .
-          docker push ${{ env.REGISTRY }}/hrsd-chunker:latest
-
-      - name: Build and push trainer
-        run: |
-          docker build -f Dockerfile.trainer -t ${{ env.REGISTRY }}/hrsd-trainer:latest .
-          docker push ${{ env.REGISTRY }}/hrsd-trainer:latest
-
-      - name: Deploy to VM via SSH
+      - name: Deploy to demo VM
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ env.VM_HOST }}
           username: ${{ env.VM_USER }}
           key: ${{ secrets.VM_SSH_PRIVATE_KEY }}
+          script_stop: true
           script: |
-            export GHCR_TOKEN="${{ secrets.GHCR_TOKEN }}"
-            bash /opt/hrsd/scripts/deploy.sh
+            set -e
+            echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io \
+              -u mohammadalkhatibext-del --password-stdin
+            cd ${{ env.DEPLOY_DIR }}
+            docker compose pull
+            # `up -d` recreates only the containers whose image changed.
+            # Never `restart` — it reuses the old container env and silently
+            # ignores .env changes.
+            docker compose up -d
+            docker image prune -f
+            docker compose ps
+
+      # Smoke test from outside the VM. These are the exact paths that were
+      # broken before 2026-08-13: /tasks-manager/ had no nginx proxy block and
+      # returned 405, and the conversations query failed with ORA-00935.
+      - name: Verify deployment
+        run: |
+          set -e
+          base="http://${{ env.VM_HOST }}"
+          sleep 15
+
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$base/")
+          echo "frontend            -> $code"
+          [ "$code" = "200" ] || { echo "::error::frontend not serving"; exit 1; }
+
+          # 401 proves nginx proxied it to the backend. 405 means the
+          # /tasks-manager/ location block is missing again.
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+            -H 'Content-Type: application/json' -d '{"message":"ci"}' \
+            "$base/tasks-manager/api/chat/stream")
+          echo "tasks-manager proxy -> $code"
+          [ "$code" = "405" ] && { echo "::error::nginx /tasks-manager/ block missing"; exit 1; }
+
+          echo "Deployment verified: $base"

@@ -820,7 +820,12 @@ async def list_conversations(
           AND agent_type = 'tasks'
           AND is_deleted = 0
         GROUP BY chat_id
-        ORDER BY MAX(created_at) DESC
+        -- Order by the select alias, not MAX(created_at). CREATED_AT is
+        -- TIMESTAMP WITH TIME ZONE, and Oracle's internal rewrite of an
+        -- aggregate over that type inside ORDER BY trips its nesting limit:
+        -- ORA-00935 "group function is nested too deeply". The alias is
+        -- already the same MAX(), so ordering is unchanged.
+        ORDER BY updated_at DESC
         """,
         {"user_id": user_id},
     )

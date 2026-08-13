@@ -85,7 +85,9 @@ async def list_threads(
         WHERE user_id    = :user_id
           AND is_deleted = 0
         GROUP BY chat_id
-        ORDER BY MAX(created_at) DESC
+        -- Alias, not MAX(created_at): ORA-00935 on TIMESTAMP WITH TIME ZONE.
+        -- See the note in tasks_manager/service.py:list_conversations.
+        ORDER BY last_message_at DESC
         """,
         {"user_id": user_id},
     )
