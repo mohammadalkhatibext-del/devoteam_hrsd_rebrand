@@ -49,6 +49,15 @@ jobs:
           fi
           echo "All required secrets present."
 
+      # `docker compose push` resolves each service in full, which includes the
+      # `env_file: .env` entry — and .env is gitignored, so it is absent here.
+      # (build and `config` don't need it; only push does.) An empty file
+      # satisfies the resolver. Deliberately NOT solved with `required: false`
+      # in docker-compose.yml: the VM must keep failing loudly if its real .env
+      # goes missing.
+      - name: Create placeholder .env for compose resolution
+        run: touch .env
+
       # Guard against the compose TAG default ever regressing to :latest.
       # docker-compose.yml uses ${TAG:?...}, so an unset TAG aborts — but this
       # asserts the resolved value too, in case someone edits that file.
