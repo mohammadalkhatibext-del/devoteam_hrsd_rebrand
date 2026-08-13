@@ -1,0 +1,597 @@
+/* TaskPage — Notion-style borderless editor surface */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #ffffff;
+  overflow: hidden;
+  animation: fadeSlideInSoft var(--motion-base) var(--motion-ease-out) both;
+}
+
+/* ── Top bar — feather-light ────────────────────────────── */
+
+.topBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 32px 8px;
+  background: transparent;
+  flex-shrink: 0;
+}
+
+.backBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 11px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  background: #ffffff;
+  color: var(--color-ink-soft);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast), transform var(--t-fast);
+}
+
+.backBtn:hover {
+  background: var(--color-sand-deep);
+  color: var(--color-ink);
+  border-color: rgba(0, 0, 0, 0.12);
+}
+
+.backBtn:active { transform: translateY(1px); }
+
+.backBtn i { font-size: 0.78rem; }
+
+.topBarTitle {
+  display: none;
+}
+
+.topBarRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.deleteConfirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+}
+
+.ghostBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-ink-faint);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+
+.ghostBtn:hover {
+  background: var(--color-sand-deep);
+  color: var(--color-ink);
+}
+
+.deleteConfirm .ghostBtn {
+  width: auto;
+  padding: 6px 10px;
+}
+
+.dangerBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: rgba(192, 38, 56, 0.10);
+  color: var(--color-error);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: background var(--t-fast);
+}
+
+.dangerBtn:hover {
+  background: rgba(192, 38, 56, 0.18);
+}
+
+/* ── Body / centered column ─────────────────────────────── */
+
+.body {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  width: 100%;
+  padding: 16px 0 96px;
+}
+
+.bodyInner {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 8px 64px 0;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 768px) {
+  .bodyInner { padding: 0 20px; }
+}
+
+/* ── Title ─────────────────────────────────────────────── */
+
+.titleInput {
+  width: 100%;
+  resize: none;
+  overflow: hidden;
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+  background: transparent;
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 2.6rem;
+  font-weight: 800;
+  color: var(--color-ink);
+  letter-spacing: -0.022em;
+  line-height: 1.12;
+  padding: 12px 0 8px;
+  min-height: 3.4rem;
+  margin: 0 0 12px;
+}
+
+.titleInput::placeholder { color: var(--color-ink-faint); font-weight: 700; opacity: 0.45; }
+.titleInput:focus,
+.titleInput:focus-visible {
+  outline: 0 !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+
+/* ── Meta — property-pane grid ─────────────────────────── */
+
+.metaRow {
+  display: grid;
+  grid-template-columns: 108px 1fr;
+  align-items: center;
+  row-gap: 6px;
+  column-gap: 16px;
+  padding: 4px 0 24px;
+  margin-bottom: 24px;
+  border: 0;
+  background: transparent;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+/* metaGroup pairs become flat grid items so the columns line up */
+.metaGroup {
+  display: contents;
+}
+
+.metaLabel,
+.metaLabelToggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  letter-spacing: 0.005em;
+  min-height: 36px;
+  user-select: none;
+  text-transform: none;
+}
+
+.metaLabel i,
+.metaLabelToggle i {
+  color: var(--color-teal);
+  width: 14px;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.metaValue {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-height: 36px;
+  min-width: 0;
+}
+
+/* Priority chips — minimal, no fill until active */
+.chips {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+  background: transparent;
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast), box-shadow var(--t-fast);
+}
+
+.chip:hover { background: var(--color-sand-deep); color: var(--color-ink); }
+
+.chipActive_high {
+  background: rgba(192, 38, 56, 0.14);
+  color: #c02638;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgba(192, 38, 56, 0.34);
+}
+.chipActive_medium {
+  background: var(--color-gold-light);
+  color: #8a5a00;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgba(252, 195, 84, 0.45);
+}
+.chipActive_low {
+  background: rgba(125, 125, 119, 0.14);
+  color: var(--color-ink-soft);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgba(125, 125, 119, 0.35);
+}
+.chipActive_high:hover   { background: rgba(192, 38, 56, 0.22); }
+.chipActive_medium:hover { background: rgba(252, 195, 84, 0.24); }
+.chipActive_low:hover    { background: rgba(125, 125, 119, 0.22); }
+
+/* Time toggle */
+.toggleLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.hiddenCheck {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.toggle {
+  position: relative;
+  display: inline-block;
+  width: 28px;
+  height: 16px;
+  border-radius: 999px;
+  background: #e2e1e1;
+  transition: background var(--t-fast);
+  flex-shrink: 0;
+}
+
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--t-fast);
+}
+
+.toggleOn { background: var(--color-teal); }
+.toggleOn::after { transform: translateX(12px); }
+
+.toggleHint {
+  font-size: 12px;
+  color: var(--color-ink-faint);
+}
+
+.timeRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.timeSep {
+  font-size: var(--text-sm);
+  color: var(--color-ink-faint);
+}
+
+/* Location input — borderless, hover-only background */
+.locationInput {
+  flex: 1;
+  min-width: 180px;
+  max-width: 440px;
+  border: 0 !important;
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
+  margin-inline-start: -10px;
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  background: transparent;
+  transition: background var(--t-fast);
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+
+.locationInput:hover { background: var(--color-sand-deep); }
+.locationInput:focus { background: var(--color-sand-deep); }
+.locationInput:focus-visible { outline: 0 !important; box-shadow: none !important; }
+.locationInput::placeholder { color: var(--color-ink-faint); }
+
+/* ── Editor surface — truly borderless ─────────────────── */
+
+.editorArea {
+  display: flex;
+  flex-direction: column;
+  min-height: 240px;
+  padding-top: 8px;
+}
+
+.blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.editorHint { display: none; }
+
+.kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  border: 1px solid var(--color-sand-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-sand-deep);
+  font-size: 0.7rem;
+  font-family: monospace;
+  color: var(--color-ink-muted);
+}
+
+
+.editorClickZone {
+  flex: 1;
+  min-height: 160px;
+  cursor: text;
+}
+
+/* ── Block row — single stable structure ───────────────── */
+/* Every block (paragraph, heading, bullet, todo) renders the same JSX shape:
+   <div .blockRow>  <div .blockGutter>…</div>  <div .blockWrap><textarea/></div>
+   so React preserves the textarea (and its focus + selection) across type
+   changes (e.g. bullet ↔ paragraph demotes). */
+
+.blockRow {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  padding: 0;
+  animation: blockFadeIn 160ms var(--motion-ease-out);
+}
+
+.blockGutter {
+  flex-shrink: 0;
+  width: 0;
+  height: 1.65em;            /* matches one line of textarea text */
+  margin-top: 4px;           /* matches .blockInput padding-top so bullet aligns with first line */
+  font-size: 1rem;
+  line-height: 1.65;
+  display: flex;
+  align-items: center;       /* center bullet/checkbox on the first text line */
+  justify-content: center;
+  transition: width 140ms var(--motion-ease-out);
+}
+
+.blockRowBullet > .blockGutter,
+.blockRowTodo   > .blockGutter {
+  width: 24px;
+  margin-right: 4px;
+}
+
+.bulletDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-ink-soft);
+  display: inline-block;
+}
+
+.todoBox {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--color-sand-border);
+  background: #ffffff;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+  font-size: 0.58rem;
+  color: transparent;
+  padding: 0;
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+
+.todoBox:hover { border-color: var(--color-teal); }
+
+.todoBoxChecked {
+  background: var(--color-teal);
+  border-color: var(--color-teal);
+  color: #ffffff;
+}
+
+.blockTodoDone {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  color: var(--color-ink-faint);
+}
+
+.blockWrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.blockWrap:focus-within { outline: 0 !important; box-shadow: none !important; }
+
+/* The textarea — no border, no outline, no box, ever */
+.blockInput {
+  width: 100%;
+  resize: none;
+  overflow: hidden;
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 1rem;
+  color: var(--color-ink);
+  line-height: 1.65;
+  padding: 4px 2px;
+  min-height: 1.65em;
+  caret-color: var(--color-teal);
+}
+
+.blockInput::placeholder { color: var(--color-ink-faint); opacity: 0.55; }
+.blockInput:hover,
+.blockInput:focus,
+.blockInput:focus-visible,
+.blockInput:active {
+  outline: 0 !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+/* Headings */
+.bt_h1 { font-size: 1.875rem; font-weight: 500; line-height: 1.25; letter-spacing: -0.01em; padding: 18px 0 4px; color: var(--color-ink); }
+.bt_h2 { font-size: 1.5rem;   font-weight: 500; line-height: 1.3;  letter-spacing: -0.005em; padding: 14px 0 4px; color: var(--color-ink); }
+.bt_h3 { font-size: 1.2rem;   font-weight: 600; line-height: 1.4;  padding: 10px 0 4px; color: var(--color-ink); }
+
+
+/* ── Slash menu ────────────────────────────────────────── */
+
+.slashMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 200;
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: var(--radius-sm);
+  box-shadow:
+    0 1px 2px rgba(60, 60, 58, 0.04),
+    0 10px 28px rgba(60, 60, 58, 0.12);
+  min-width: 260px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 4px;
+  animation: slashIn 120ms var(--motion-ease-out);
+}
+
+.slashItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+  transition: background var(--t-fast);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+}
+
+.slashItem:hover { background: var(--color-sand-deep); }
+.slashItemActive { background: var(--color-teal-tint); }
+
+.slashIcon {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  background: #fafafa;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-teal);
+  font-size: 0.72rem;
+  flex-shrink: 0;
+}
+
+.slashLabel {
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  font-weight: 500;
+  flex: 1;
+}
+
+.slashHint {
+  font-size: 11px;
+  color: var(--color-ink-faint);
+}
+
+.slashKbd {
+  font-size: 10px;
+  padding: 1px 5px;
+  border: 1px solid var(--color-sand-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-sand-deep);
+  color: var(--color-ink-muted);
+  font-family: monospace;
+}
+
+/* ── Motion ────────────────────────────────────────────── */
+
+@keyframes blockFadeIn {
+  from { opacity: 0; transform: translateY(-2px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slashIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── RTL ───────────────────────────────────────────────── */
+
+/* ── RTL ─────────────────────────────────────────────────────── */
+:global([dir="rtl"]) .toggle::after   { left: auto; right: 2px; }
+:global([dir="rtl"]) .toggleOn::after { transform: translateX(-12px); }
+:global([dir="rtl"]) .blockBullet,
+:global([dir="rtl"]) .blockTodo       { padding-left: 0; padding-right: 0; }
+:global([dir="rtl"]) .slashMenu       { left: auto; right: 0; }

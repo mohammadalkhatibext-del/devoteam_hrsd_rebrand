@@ -1,0 +1,51 @@
+# ─── Web framework ────────────────────────────────────────────────────────────
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+python-multipart>=0.0.12      # required for FastAPI UploadFile / multipart forms
+
+# ─── Database ─────────────────────────────────────────────────────────────────
+oracledb>=2.3.0               # async Oracle driver — replaces asyncpg (thin mode, no Instant Client needed)
+oci>=2.120.0                  # OCI Python SDK — Object Storage for document uploads
+
+# ─── AI / LLM ─────────────────────────────────────────────────────────────────
+# my_agents: cohere is used for agent chat streaming, document embedding,
+#            and the Trainer behavioral synthesis (command-r-08-2024 + embed-multilingual-v3.0)
+cohere>=5.0.0,<6.0.0          # v5 keeps the preamble/chat_history API we use
+
+# ─── Vector store ─────────────────────────────────────────────────────────────
+# Vector search is now handled by Oracle 23ai native VECTOR type + VECTOR_DISTANCE()
+# ChromaDB has been removed.
+
+# ─── Document parsing ─────────────────────────────────────────────────────────
+# my_agents: PDF and DOCX files uploaded to an agent's knowledge base are
+#            extracted with these libraries before chunking and embedding
+pypdf>=5.0.0                  # PDF text extraction (replaces PyPDF2)
+python-docx>=1.1.0            # DOCX text extraction
+# rag_assistant: Liyan's preprocessing/loader.py and service.py use PyMuPDF
+#                for higher-quality PDF extraction (layout-aware, handles Arabic)
+pymupdf>=1.24.0               # import fitz — PDF extraction for RAG policy documents
+mammoth>=1.7.0                # DOCX → HTML conversion for the consultation-agent document viewer
+
+# ─── Auth ─────────────────────────────────────────────────────────────────────
+python-jose[cryptography]>=3.3.0   # JWT encode / decode
+
+# ─── Background scheduler ─────────────────────────────────────────────────────
+# my_agents: APScheduler runs the Trainer worker every 5 minutes to process
+#            rated conversations and propose behavioral updates for agents
+apscheduler>=3.10.0,<4.0.0    # v3 API (AsyncIOScheduler); v4 has breaking changes
+
+# ─── Config ───────────────────────────────────────────────────────────────────
+python-dotenv>=1.0.0          # loads .env into os.environ at startup
+
+# ─── Data validation ──────────────────────────────────────────────────────────
+pydantic>=2.9.0               # comes with FastAPI but pinned explicitly
+
+# ─── AI Scheduler ─────────────────────────────────────────────────────────────
+# ai_scheduler: LangGraph ReAct agent drives the scheduling conversation loop.
+# langchain-core provides message types (HumanMessage, AIMessage, ToolMessage).
+# msal is optional — without it the scheduler falls back to a mock calendar client.
+langgraph>=0.2.0              # state machine for the ReAct agent loop
+langchain-core>=0.3.0         # HumanMessage / AIMessage / ToolMessage types
+msal>=1.20.0                  # Microsoft Graph device-code auth (mock used if absent)
+
+pyarabic                      # Arabic text normalization for RAG chunker (diacritics, hamza, ligatures)

@@ -1,0 +1,98 @@
+/* src/pages/NotFound.module.css */
+.page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  background: var(--color-sand);
+  padding: 24px;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 520px;
+  width: 100%;
+  animation: fadeUp 0.5s var(--motion-ease-out) both;
+}
+
+.icon {
+  font-size: 48px;
+  color: var(--color-teal);
+  margin-bottom: 24px;
+  opacity: 0.85;
+  animation: notFoundFloat 6s ease-in-out infinite;
+}
+
+.errorCode {
+  font-size: 140px;
+  font-weight: 700;
+  line-height: 1;
+  margin: 0 0 24px 0;
+  letter-spacing: -6px;
+  background: linear-gradient(135deg, var(--color-teal) 0%, var(--color-gold) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.divider {
+  width: 48px;
+  height: 3px;
+  background: linear-gradient(90deg, var(--color-teal), var(--color-gold));
+  border-radius: 99px;
+  margin: 0 auto 24px;
+}
+
+.title {
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  color: var(--color-ink);
+  margin: 0 0 12px 0;
+}
+
+.description {
+  font-size: var(--text-md);
+  color: var(--color-ink-muted);
+  line-height: 1.7;
+  margin: 0 0 36px 0;
+  max-width: 380px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--color-teal);
+  color: #fff;
+  padding: 13px 28px;
+  border-radius: var(--radius-full);
+  font-size: var(--text-md);
+  font-weight: 500;
+  text-decoration: none;
+  transition: transform var(--t-base), background var(--t-base), box-shadow var(--t-base);
+  box-shadow: 0 4px 16px rgba(214, 51, 74, 0.18);
+}
+
+.button:hover {
+  background: var(--color-teal-dark);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(214, 51, 74, 0.28);
+  color: #fff;
+}
+
+.button:active {
+  transform: translateY(0);
+}
+
+@keyframes notFoundFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}

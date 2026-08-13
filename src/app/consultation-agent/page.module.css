@@ -1,0 +1,1829 @@
+﻿.page {
+  position: relative;
+  display: flex;
+  /* Three-bubble (bento) shell: chat card + My Documents card float on a
+     recessed gutter, NotebookLM-style. Row layout so the sources panel docks
+     beside the chat; in RTL it flips to the inline-start. When a document
+     opens, .pageSplit swaps this for the full-bleed chat | viewer grid. */
+  flex-direction: row;
+  gap: 12px;
+  padding: 12px;
+  flex: 1;
+  min-height: 0;
+  background: var(--color-sand-deep, #f7f7f6);
+  overflow: hidden;
+}
+
+/* ── Split-pane layout (chat | document viewer) ────────────────── */
+
+.pageSplit {
+  display: grid !important;
+  grid-template-columns: var(--split-chat, 1fr) 6px var(--split-viewer, 1fr);
+  grid-template-rows: 1fr;
+  flex-direction: unset;
+  /* Reading a document wants the full width — drop the bento gutters and the
+     chat-card chrome so the split spans edge to edge. */
+  gap: 0;
+  padding: 0;
+  background: var(--color-sand);
+}
+
+.splitter {
+  position: relative;
+  background: transparent;
+  z-index: 10;
+  /* Only the .splitterHandle child catches pointer events — the rest of the
+     column is inert. Prevents drags from starting over the iframe area, where
+     missed pointerup events were leaving the col-resize cursor stuck. */
+  pointer-events: none;
+}
+
+.splitterHandle {
+  position: absolute;
+  inset-block-start: 0;
+  /* Slight horizontal bleed so the hit-zone is comfortably wide despite the
+     6px grid column. */
+  inset-inline-start: -3px;
+  inset-inline-end: -3px;
+  /* Matches the DocumentViewer toolbar height (10px padding + 30px content +
+     10px padding + 1px border ≈ 51px). 52 gives a 1px safety margin. */
+  height: 52px;
+  cursor: col-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+/* Splitter handle gets the global teal :focus-visible outline so keyboard
+   users can see when arrow keys will resize the panel. */
+.splitterHandle:focus-visible {
+  outline-offset: -4px;
+}
+
+.splitter::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  width: 1px;
+  background: var(--color-sand-border, #e2e1e1);
+  transition: background 0.15s, width 0.15s;
+}
+
+.splitter:has(.splitterHandle:hover)::before,
+.splitter:has(.splitterHandle:focus-visible)::before,
+.splitter:has(.splitterHandle:active)::before {
+  background: var(--color-teal, #d6334a);
+  width: 2px;
+}
+
+.chatPane {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+  /* Bento card: a rounded Marble pane floating on the recessed gutter. */
+  background: var(--color-sand, #fff);
+  border: 1px solid var(--color-sand-border, #e2e1e1);
+  border-radius: var(--radius-lg, 20px);
+  box-shadow: var(--shadow-sm);
+}
+
+/* In split (document) mode the chat goes full-bleed — no card chrome, just
+   the 1px divider against the viewer. */
+.pageSplit .chatPane {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  border-right: 1px solid var(--color-sand-border, #e2e1e1);
+}
+
+.viewerPane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+  animation: viewerPaneEnter 0.3s var(--motion-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+@keyframes viewerPaneEnter {
+  from { opacity: 0; transform: translateX(20px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.viewerLoading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex: 1;
+  color: var(--color-ink-muted, #6e6e68);
+  font-size: 0.88rem;
+  background: #f7f7f6;
+}
+
+.viewerLoadingSpinner {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 3px solid var(--color-sand-border, #e2e1e1);
+  border-top-color: var(--color-teal, #d6334a);
+  animation: cnsltSpin 0.8s linear infinite;
+}
+
+@keyframes cnsltSpin { to { transform: rotate(360deg); } }
+
+@media (max-width: 900px) {
+  .pageSplit {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
+  .splitter {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .pageSplit {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr;
+  }
+  .pageSplit .chatPane {
+    display: none;
+  }
+  .splitter {
+    display: none;
+  }
+  .viewerPane {
+    position: fixed;
+    inset: 0;
+    z-index: 500;
+  }
+}
+
+.pageDropHint {
+  position: absolute;
+  inset: 14px 18px 86px;
+  border: 2px dashed rgba(214, 51, 74, 0.38);
+  border-radius: var(--radius-xl);
+  background: rgba(214, 51, 74, 0.08);
+  color: #d6334a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  z-index: 120;
+  animation: fadeIn var(--motion-base) var(--motion-ease-soft) both;
+}
+
+.pageDropHint i {
+  font-size: 0.95rem;
+}
+
+.topBar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Compact during conversation; eases taller in the welcome state to give
+     the centered lockup room (in sync with the logo glide). */
+  min-height: 120px;
+  padding: 8px 28px;
+  background: #ffffff;
+  flex-shrink: 0;
+  animation: fadeIn var(--motion-base) var(--motion-ease-soft) both;
+  transition: min-height 900ms cubic-bezier(0.45, 0.05, 0.15, 1);
+  z-index: 100;
+}
+
+.welcomeMode .topBar {
+  min-height: 176px;
+}
+
+/* Welcome state: the title and its rule are gone, so the bar dissolves into
+   the stage. The help tip stays anchored on the leading edge. */
+.topBarBare {
+  background: transparent;
+  border-bottom-color: transparent;
+}
+
+/* Bare lockup, absolutely positioned in BOTH states so the move from center
+   to the trailing corner (first message sent) is one continuous glide. */
+.topBarLogoLink {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 50%;
+  transform: translate(50%, -50%);
+  height: 72px;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  transition:
+    inset-inline-end 900ms cubic-bezier(0.45, 0.05, 0.15, 1),
+    height 900ms cubic-bezier(0.45, 0.05, 0.15, 1),
+    transform 900ms cubic-bezier(0.45, 0.05, 0.15, 1),
+    opacity var(--t-fast);
+}
+
+.topBarLogoLink:hover { opacity: 0.8; }
+
+/* inline-end resolves per direction, so the self-centering shift flips. */
+
+/* Conversation started: the logo docks to the trailing corner (opposite the
+   leading help tip) and shrinks; the chat title takes the center. */
+.topBarLogoDocked {
+  inset-inline-end: 20px;
+  transform: translate(0, -50%);
+  height: 46px;
+}
+
+.topBarLogo {
+  height: 100%;
+  width: auto;
+  object-fit: contain;
+  display: block;
+}
+
+/* Help tooltip — anchored to the inline-start of the topBar (leading corner)
+   so it sits on the left in English (LTR) and on the right in Arabic (RTL),
+   opposite the trailing logo. Logical properties keep it mirrored per
+   direction without separate RTL rules. */
+.tipAnchor {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: 16px;
+  inset-inline-end: auto;
+  transform: translateY(-50%);
+}
+
+.tipTrigger {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(214, 51, 74, 0.18);
+  background: rgba(255, 255, 255, 0.92);
+  color: #d6334a;
+  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color var(--t-fast), color var(--t-fast), transform var(--t-fast), box-shadow var(--t-fast);
+  padding: 0;
+}
+
+.tipTrigger:hover,
+.tipTrigger:focus-visible {
+  background: #d6334a;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(214, 51, 74, 0.18);
+  outline: none;
+}
+
+.tipTrigger:active {
+  transform: scale(0.95);
+}
+
+.tipPopover {
+  position: absolute;
+  top: calc(100% + 10px);
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+  width: min(340px, calc(100vw - 32px));
+  background: #ffffff;
+  border: 1px solid rgba(214, 51, 74, 0.16);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(60, 60, 58, 0.16);
+  padding: 14px 16px 16px;
+  text-align: start;
+  z-index: 50;
+  animation: tipFadeIn 140ms ease-out both;
+}
+
+@keyframes tipFadeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.tipPopoverArrow {
+  position: absolute;
+  top: -6px;
+  inset-inline-start: 12px;
+  inset-inline-end: auto;
+  width: 12px;
+  height: 12px;
+  background: #ffffff;
+  border-top: 1px solid rgba(214, 51, 74, 0.16);
+  border-left: 1px solid rgba(214, 51, 74, 0.16);
+  transform: rotate(45deg);
+}
+
+.tipPopoverTitle {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #d6334a;
+  margin-bottom: 4px;
+}
+
+.tipPopoverIntro {
+  font-size: 0.82rem;
+  color: #55554f;
+  margin: 0 0 10px 0;
+  line-height: 1.45;
+}
+
+.tipPopoverList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tipPopoverList li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.83rem;
+  line-height: 1.5;
+  color: #2a2a28;
+}
+
+.tipPopoverList li i {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(214, 51, 74, 0.1);
+  color: #d6334a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  margin-top: 2px;
+}
+
+.conversationTitle {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: #2a2a28;
+  /* Leave room for the docked logo (leading) and the help-tip (trailing) so
+     the centered title can never run underneath either. The logo is the
+     wider obstacle, so the reservation is sized to clear it on both sides. */
+  max-width: min(540px, calc(100% - 420px));
+  text-align: center;
+  animation: fadeSlideInSoft var(--motion-slow) var(--motion-ease-out) both;
+  animation-delay: 60ms;
+}
+
+/* Inner span owns the ellipsis so the title can clamp while the rule below
+   stays visible (the parent must not clip its overflow). */
+.conversationTitle > span {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The "on the record" rule — a short Dark Grey stroke that draws once when a
+   session opens, signalling that the conversation has begun. */
+.conversationTitle::after {
+  content: '';
+  margin-top: 5px;
+  width: 22px;
+  height: 5px;
+  border-radius: 2px;
+  background: var(--color-ink, #3c3c3a);
+  transform: scaleX(0);
+  transform-origin: center;
+  animation: titleRuleDraw 0.55s var(--motion-ease-out) 0.18s both;
+}
+
+@keyframes titleRuleDraw {
+  to { transform: scaleX(1); }
+}
+
+.chatArea {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  position: relative;
+}
+
+.welcomeStage {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 34px 24px 30px;
+  text-align: center;
+  overflow: hidden;
+}
+
+.welcomeStage::before {
+  content: '';
+  position: absolute;
+  width: min(620px, 80vw);
+  height: min(620px, 80vw);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(214, 51, 74, 0.09) 0%, rgba(214, 51, 74, 0) 72%);
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  transform: translate(-50%, -50%);
+  animation: ambientFloat 9s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.welcomeStage > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ── Hero ↔ bottom-input transition ──────────────────────────── */
+
+/* The spacer below the composer grows only in the welcome (empty) state,
+   floating the input up to the vertical centre. When the first message is
+   sent the .welcomeMode class drops, flex-grow tweens 1 → 0, and the input
+   glides down to the bottom while the messages fill the freed space. */
+.bottomSpacer {
+  flex: 0 1 auto;
+  flex-grow: 0;
+  min-height: 0;
+  transition: flex-grow var(--motion-slow) var(--motion-ease-out);
+}
+
+.welcomeMode .bottomSpacer {
+  flex-grow: 1;
+}
+
+/* Anchor the hero copy just above the centred composer. */
+.welcomeMode .welcomeStage {
+  justify-content: flex-end;
+  padding-bottom: 22px;
+}
+
+/* ── Ambient hero glow (welcome state) ───────────────────────── */
+
+/* Soft light-green bloom centred behind the composer — Gemini-style hero
+   lighting tuned to the Devoteam palette. Sits behind all content and
+   fades in/out as the welcome state toggles. */
+.welcomeGlow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-slow) var(--motion-ease-out);
+  /* Matches Home: one smooth, round bloom rather than stacked ellipses. */
+  /* Anchored on the composer rather than the headline, taller than it is wide,
+     with a long tail to 100%. The previous 3-stop ramp ended at 72% of a wide,
+     shallow ellipse: the outermost 8-bit contour landed on the flattest part of
+     that curve, directly under the logo, where it read as a straight edge.
+     Spreading the falloff removes any defined boundary. */
+  background: radial-gradient(52% 62% at 50% 62%,
+    rgba(248, 72, 94, 0.15) 0%,
+    rgba(248, 72, 94, 0.10) 26%,
+    rgba(248, 72, 94, 0.055) 48%,
+    rgba(248, 72, 94, 0.022) 68%,
+    rgba(248, 72, 94, 0.006) 85%,
+    rgba(248, 72, 94, 0) 100%);
+}
+
+.welcomeMode .welcomeGlow {
+  opacity: 1;
+  animation: welcomeGlowFloat 10s ease-in-out infinite;
+}
+
+@keyframes welcomeGlowFloat {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.05); }
+}
+
+/* The centred bloom replaces the per-hero ambient blob. */
+.welcomeMode .welcomeStage::before { display: none; }
+
+/* On short viewports keep the input bottom-anchored so the hero never
+   collides with the composer. */
+@media (max-height: 640px) {
+  .welcomeMode .bottomSpacer { flex-grow: 0; }
+  .welcomeMode .welcomeStage { justify-content: center; padding-bottom: 30px; }
+}
+
+.agentBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(214, 51, 74, 0.2);
+  color: #d6334a;
+  background: rgba(253, 241, 243, 0.94);
+  font-size: 0.84rem;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background var(--t-fast), box-shadow var(--t-base), transform var(--t-fast);
+}
+
+.agentBadge:hover {
+  background: rgba(214, 51, 74, 0.1);
+  box-shadow: 0 0 0 2px rgba(214, 51, 74, 0.18);
+  transform: translateY(-1px);
+}
+
+.agentBadge:active {
+  transform: translateY(0);
+}
+
+.agentBadge i {
+  color: #d6334a;
+}
+
+/* ── Upload Modal ── */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  padding: 20px;
+  overscroll-behavior: contain;
+}
+
+.modal {
+  background: var(--color-surface, #fff);
+  border-radius: var(--radius-xl, 16px);
+  width: min(520px, 100%);
+  max-height: 80vh;
+  overflow-y: auto;
+  position: relative;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18);
+}
+
+.modalHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.modalTitle {
+  font-size: var(--text-lg, 1.1rem);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.modalSub {
+  font-size: var(--text-sm, 0.85rem);
+  color: var(--color-ink-muted);
+  margin-top: 4px;
+}
+
+.closeBtn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--color-ink-faint);
+  font-size: 1.1rem;
+  padding: 4px;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.closeBtn:hover {
+  color: var(--color-ink);
+}
+
+.uploadZone {
+  border: 2px dashed rgba(214, 51, 74, 0.3);
+  border-radius: var(--radius-lg, 12px);
+  padding: 28px 20px;
+  text-align: center;
+  cursor: pointer;
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm, 0.85rem);
+  transition: border-color 0.15s, background 0.15s;
+  background: rgba(253, 241, 243, 0.5);
+}
+
+.uploadZone:hover {
+  border-color: rgba(214, 51, 74, 0.55);
+  background: rgba(214, 51, 74, 0.04);
+}
+
+.uploadZone:focus-visible {
+  outline: 3px solid rgba(214, 51, 74, 0.22);
+  outline-offset: 2px;
+}
+
+.uploadZoneActive {
+  border-color: rgba(214, 51, 74, 0.74);
+  background: rgba(214, 51, 74, 0.08);
+}
+
+.uploadZone i {
+  font-size: 1.6rem;
+  color: #d6334a;
+  display: block;
+  margin-bottom: 8px;
+}
+
+.uploadZoneActive i {
+  color: #d6334a;
+}
+
+.uploadHint {
+  font-size: 0.78rem;
+  color: var(--color-ink-faint);
+  margin-top: 6px;
+}
+
+/* ── Uploading dotted-ring spinner ──────────────────────────────── */
+
+.uploadingSpinner {
+  display: block;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px dotted rgba(214, 51, 74, 0.55);
+  border-top-color: #d6334a;
+  margin: 0 auto 10px;
+  animation: uploadSpinDot 1s linear infinite;
+}
+
+@keyframes uploadSpinDot {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.docList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.docItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--color-sand, #efeadc);
+  border-radius: var(--radius-md, 8px);
+  font-size: var(--text-sm, 0.85rem);
+}
+
+.docItem i {
+  color: #d6334a;
+  flex-shrink: 0;
+}
+
+.docName {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+
+.docChunks {
+  font-size: 0.76rem;
+  color: var(--color-ink-faint);
+  flex-shrink: 0;
+}
+
+.docRemove {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--color-ink-faint);
+  padding: 2px 4px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.docRemove:hover {
+  color: var(--color-error, #c02638);
+}
+
+.uploadSuccess {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm, 0.85rem);
+  color: #d6334a;
+  padding: 10px 14px;
+  background: rgba(214, 51, 74, 0.08);
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid rgba(214, 51, 74, 0.2);
+}
+
+.uploadSuccess i {
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.uploadError {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: var(--text-sm, 0.85rem);
+  color: var(--color-error, #c02638);
+  padding: 10px 12px;
+  background: rgba(192, 38, 56, 0.07);
+  border-radius: var(--radius-md, 8px);
+}
+
+.uploadErrorText {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.retryBtn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: none;
+  border-radius: var(--radius-full, 999px);
+  background: #c02638;
+  color: #fff;
+  font-size: var(--text-sm, 0.85rem);
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color var(--t-fast), transform var(--t-fast), box-shadow var(--t-fast);
+  box-shadow: 0 2px 6px rgba(192, 38, 56, 0.25);
+}
+
+.retryBtn:hover {
+  background: #a5202f;
+  box-shadow: 0 4px 12px rgba(192, 38, 56, 0.32);
+}
+
+.retryBtn:active {
+  transform: scale(0.97);
+}
+
+.retryBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.retryBtn i {
+  font-size: 0.78rem;
+}
+
+.docItemOk i {
+  color: #d6334a;
+}
+
+.docItemFail {
+  background: rgba(192, 38, 56, 0.06);
+}
+
+.docItemFail i {
+  color: var(--color-error, #c02638);
+}
+
+.modalFooter {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.doneBtn {
+  padding: 9px 22px;
+  border-radius: var(--radius-full);
+  background: #d6334a;
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  font-size: var(--text-sm, 0.85rem);
+  font-family: inherit;
+  font-weight: 500;
+}
+
+.doneBtn:hover {
+  background: #d6334a;
+}
+
+.welcomeTitle {
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  color: var(--color-ink);
+  letter-spacing: -0.01em;
+  max-width: 900px;
+}
+
+.welcomeSub {
+  font-size: var(--text-md);
+  color: var(--color-ink-muted);
+  max-width: 720px;
+  line-height: 1.6;
+}
+
+/* ── Badge Row (two pills) ─────────────────────────────────────── */
+
+.badgeRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  position: relative;
+  z-index: 10;
+}
+
+.pillBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(214, 51, 74, 0.18);
+  color: #d6334a;
+  background: rgba(253, 241, 243, 0.94);
+  font-size: 0.84rem;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.18s, box-shadow 0.18s, transform 0.12s;
+}
+
+/* Full-screen drop overlay (used during file drag anywhere on the page) */
+.globalDropOverlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.66);
+  color: #ffffff;
+  z-index: var(--z-drop-overlay);
+  pointer-events: none; /* allow underlying drop handlers to receive events */
+  flex-direction: column;
+  gap: 16px;
+  animation: fadeIn 0.12s ease both;
+}
+
+.globalDropOverlay .dropBoxIcon {
+  width: 96px;
+  height: 96px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.08);
+  font-size: 36px;
+}
+
+.globalDropOverlay .dropBoxLabel {
+  font-size: 18px;
+  font-weight: 600;
+  opacity: 0.95;
+}
+
+.pillBtn:hover {
+  background: rgba(214, 51, 74, 0.09);
+  box-shadow: 0 2px 8px rgba(214, 51, 74, 0.12);
+  transform: translateY(-1px);
+}
+
+.pillBtn:active {
+  transform: translateY(0);
+}
+
+.pillBtn i {
+  color: #d6334a;
+  font-size: 0.82rem;
+}
+
+.scopePill {
+  font-weight: 500;
+}
+
+.uploadPill {
+  background: rgba(214, 51, 74, 0.06);
+  border-color: rgba(214, 51, 74, 0.14);
+}
+
+.uploadPill:hover {
+  background: rgba(214, 51, 74, 0.12);
+}
+
+/* ── Scope Dropdown ────────────────────────────────────────────── */
+
+.badgeWrap {
+  position: relative;
+  display: inline-flex;
+  z-index: 10;
+}
+
+.scopeMenu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #ffffff;
+  border: 1px solid var(--color-sand-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xl);
+  display: flex;
+  flex-direction: column;
+  min-width: 230px;
+  z-index: 100;
+  overflow: hidden;
+  animation: slideUpIn 0.18s ease-out;
+  padding: 6px;
+}
+
+.scopeOption {
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--text-sm);
+  color: var(--color-ink-soft);
+  cursor: pointer;
+  background: transparent;
+  width: 100%;
+  border: none;
+  border-radius: var(--radius-md);
+  transition: background 0.15s, color 0.15s;
+  font-family: inherit;
+  text-align: start;
+  margin-bottom: 2px;
+}
+
+.scopeOption:last-child {
+  margin-bottom: 0;
+}
+
+.scopeOption:hover {
+  background: rgba(214, 51, 74, 0.05);
+  color: var(--color-teal);
+}
+
+.scopeOption.active {
+  background: rgba(214, 51, 74, 0.08);
+  color: var(--color-teal);
+}
+
+.scopeOptionIcon {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  background: rgba(214, 51, 74, 0.07);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  color: var(--color-teal);
+  flex-shrink: 0;
+}
+
+.scopeOptionText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+}
+
+.scopeOptionLabel {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.scopeOptionDesc {
+  font-size: 0.72rem;
+  color: var(--color-ink-faint);
+  font-weight: 400;
+}
+
+/* ── Uploaded Docs Bar ─────────────────────────────────────────── */
+
+.docsBar {
+  padding: 12px 24px 4px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ── Docs Bar Area (direct flex child of .page) ─────────────────── */
+
+.docsBarArea {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin-bottom: -20px; /* deeper tuck behind ChatInput */
+  z-index: 5;
+  animation: docsBarEnter var(--motion-base) var(--motion-ease-out) forwards;
+}
+
+@keyframes docsBarEnter {
+  from {
+    opacity: 0.01;
+    transform: translateY(16px);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+/* ── Docs Toggle Bar (full width, connected above input) ─────────── */
+
+.docsToggle {
+  position: relative;
+  width: calc(100% - 72px); /* slightly narrower than chat input */
+  max-width: 720px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 18px 24px; /* tighter top, deeper bottom to hide nicely */
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  border: 1.5px solid var(--color-sand-border);
+  border-bottom: none;
+  background: #fdf1f3;
+  color: var(--color-ink);
+  font-size: 0.78rem;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.04); /* softer, larger upward shadow */
+  transition: background var(--t-fast), box-shadow var(--t-base), transform var(--t-fast);
+  text-align: start;
+}
+
+.docsToggle:hover {
+  background: #fde9ec; /* slightly darker hover for the new base color */
+  transform: translateY(-1px);
+  box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.06);
+}
+
+.docsToggle:not(.docsToggleSingle):active {
+  transform: translateY(0);
+}
+
+/* When there's only 1 doc, the bar is just a status indicator, not a button */
+.docsToggle.docsToggleSingle {
+  cursor: default;
+}
+.docsToggle.docsToggleSingle:hover {
+  background: #fdf1f3;
+  transform: none;
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.04);
+}
+
+.docsToggle.docsToggleOpen {
+  border-bottom-color: rgba(214, 51, 74, 0.08);
+  border-top-color: transparent;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  background: #fdf1f3;
+  box-shadow: none; /* remove shadow so the panel above provides the main shadow */
+}
+
+/* Status icon */
+.docsToggleIcon {
+  font-size: 0.82rem;
+  flex-shrink: 0;
+  color: var(--color-teal);
+  width: 18px;
+  text-align: center;
+  line-height: 1;
+}
+
+.docsToggleIconDone {
+  color: var(--color-success, #5ab891);
+}
+
+.docsToggleIconError {
+  color: var(--color-error, #c02638);
+}
+
+.docsToggleName {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.82rem;
+}
+
+.docsToggleNameClickable {
+  cursor: pointer;
+}
+
+.docsToggleNameClickable:hover .docsToggleFilename {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.docsToggleFilename {
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.docsToggleErrorText {
+  color: var(--color-error, #c02638);
+  font-weight: 500;
+}
+
+/* Status badge */
+.docsToggleBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: 0.7rem;
+  font-weight: 600;
+  flex-shrink: 0;
+  letter-spacing: 0.01em;
+}
+
+.docsToggleBadgeDone {
+  background: rgba(90, 184, 145, 0.1);
+  color: #2f7d5c;
+}
+
+.docsToggleBadgeFail {
+  background: rgba(192, 38, 56, 0.08);
+  color: var(--color-error, #c02638);
+}
+
+.docsToggleBadgePending {
+  background: rgba(214, 51, 74, 0.07);
+  color: #d6334a;
+}
+
+/* "+N more" count */
+.docsToggleCount {
+  font-size: 0.72rem;
+  color: var(--color-ink-faint);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Chevron */
+.docsToggleChevron {
+  font-size: 0.65rem;
+  color: var(--color-ink-faint);
+  flex-shrink: 0;
+  transition: transform var(--t-base);
+  margin-inline-start: 2px;
+}
+
+.docsToggleRemove {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-ink-faint);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  line-height: 1;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.docsToggleRemove:hover {
+  border-color: var(--color-sand-border);
+  color: var(--color-ink);
+  background: rgba(255, 255, 255, 0.7);
+}
+
+/* Progress track for the toggle bar */
+.docsToggleTrack {
+  position: absolute;
+  left: 38px;
+  right: 18px;
+  bottom: 10px;
+  height: 3px;
+  background: var(--color-sand-border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+/* Hide the progress track once the upload finishes — only the green check
+   icon should remain. Failed uploads have no track rendered at all. */
+.docsToggleTrack:has(.complete) {
+  display: none;
+}
+
+/* ── Pulse dot ──────────────────────────────────────────────────── */
+
+.docsPulseDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #5ab891;
+  flex-shrink: 0;
+  animation: pulseDot 1.6s ease-in-out infinite;
+}
+
+@keyframes pulseDot {
+
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(248, 72, 94, 0.5);
+  }
+
+  50% {
+    box-shadow: 0 0 0 5px rgba(248, 72, 94, 0);
+  }
+}
+
+/* ── Docs Expanded Panel (absolutely floats upward, zero layout height) ── */
+
+.docsPanel {
+  position: absolute;
+  bottom: 100%;
+  /* sits above the docsBarArea */
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 72px);
+  max-width: 720px;
+  background: #fdf1f3;
+  border: 1.5px solid var(--color-sand-border);
+  border-bottom: none;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.06);
+  padding: 12px 16px 8px; /* Tighter bottom padding where it connects to the toggle */
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 260px;
+  overflow-y: auto;
+  z-index: 50;
+  animation: panelSlideUp var(--motion-base) var(--motion-ease-out);
+}
+
+@keyframes panelSlideUp {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* Panel header */
+.docsPanelHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 2px 8px;
+  border-bottom: 1px solid var(--color-sand-border);
+  margin-bottom: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.docsPanelHeader i {
+  font-size: 0.68rem;
+}
+
+/* ── Doc Row ─────────────────────────────────────────────────────── */
+
+.docRow {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  row-gap: 5px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-size: 0.8rem;
+  transition: background var(--t-fast), transform var(--t-fast);
+  animation: fadeSlideInSoft var(--motion-base) var(--motion-ease-out) both;
+  animation-delay: calc(var(--entry-index, 0) * 55ms);
+}
+
+.docRow:hover {
+  background: rgba(214, 51, 74, 0.04);
+  transform: translateX(1px);
+}
+
+.docRow>i:first-child {
+  color: var(--color-teal);
+  font-size: 0.82rem;
+  grid-row: 1;
+  grid-column: 1;
+  width: 18px;
+  text-align: center;
+  line-height: 1;
+}
+
+.docRowDone>i:first-child {
+  color: var(--color-success, #5ab891);
+}
+
+.docRowFailed>i:first-child {
+  color: var(--color-error, #c02638);
+}
+
+.docRowName {
+  grid-row: 1;
+  grid-column: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.docRowNameClickable {
+  cursor: pointer;
+}
+
+.docRowNameClickable:hover .docRowFilename {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.docRowFilename {
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.docRowErrorText {
+  color: var(--color-error, #c02638);
+  font-weight: 500;
+}
+
+.docRowRemove {
+  grid-row: 1;
+  grid-column: 4;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-ink-faint);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.docRowRemove:hover {
+  border-color: var(--color-sand-border);
+  color: var(--color-ink);
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.docRowStep {
+  grid-row: 1;
+  grid-column: 3;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+
+.docRowStepDone {
+  color: var(--color-success, #5ab891);
+}
+
+.docRowStepFail {
+  color: var(--color-error, #c02638);
+}
+
+.docRowScope {
+  grid-row: 1;
+  grid-column: 4;
+  font-size: 0.72rem;
+  color: var(--color-teal);
+  opacity: 0.75;
+}
+
+.docRowTrack {
+  grid-row: 2;
+  grid-column: 2 / 4;
+  height: 3px;
+  background: var(--color-sand-border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.docRowTrack:has(.complete) {
+  display: none;
+}
+
+.docRowFill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--color-teal);
+  transition: width 0.5s ease-out;
+}
+
+.docRowFill.complete {
+  background: var(--color-success, #5ab891);
+}
+
+.docRowFailed {
+  background: rgba(192, 38, 56, 0.04);
+  border-radius: var(--radius-md);
+}
+
+
+
+
+.docChip {
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border: 1px solid var(--color-sand-border);
+  border-radius: var(--radius-lg);
+  padding: 10px 14px 8px;
+  min-width: 320px;
+  max-width: 480px;
+  box-shadow: var(--shadow-sm);
+  animation: slideUpIn 0.25s ease-out;
+  gap: 10px;
+}
+
+.docChipDone {
+  border-color: rgba(90, 184, 145, 0.3);
+  background: rgba(90, 184, 145, 0.03);
+}
+
+.docChipFailed {
+  border-color: rgba(192, 38, 56, 0.3);
+  background: rgba(192, 38, 56, 0.03);
+}
+
+.docChipTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.docChipTop i {
+  font-size: 0.88rem;
+  flex-shrink: 0;
+}
+
+.docChipDone .docChipTop i {
+  color: var(--color-success);
+}
+
+.docChipFailed .docChipTop i {
+  color: var(--color-error);
+}
+
+.docChip:not(.docChipDone):not(.docChipFailed) .docChipTop i {
+  color: var(--color-teal);
+}
+
+.docChipName {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--color-ink);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── RAG Processing Progress ────────────────────────────────────── */
+
+.docChipStep {
+  font-size: 0.7rem;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.docChipScope {
+  font-size: 0.7rem;
+  color: var(--color-teal);
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+.docProgressTrack {
+  height: 3px;
+  background: var(--color-sand-border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.docProgressFill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--color-teal);
+  transition: width 0.5s ease-out;
+}
+
+.docProgressFill.complete {
+  background: var(--color-success);
+}
+
+/* ── Upload Confirmation Step ──────────────────────────────────── */
+
+.confirmSection {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.confirmFileList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.confirmFileItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--color-sand);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+}
+
+.confirmFileItem i {
+  color: var(--color-teal);
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+
+.confirmFileName {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.confirmFileSize {
+  font-size: 0.72rem;
+  color: var(--color-ink-faint);
+  flex-shrink: 0;
+}
+
+.scopeSelector {
+  display: flex;
+  gap: 8px;
+}
+
+.scopeChoice {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 8px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-sand-border);
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.18s, background 0.18s, background-color 0.18s, color 0.18s, border-color 0.18s, box-shadow 0.18s, opacity 0.18s;
+}
+
+.scopeChoice:hover {
+  border-color: rgba(214, 51, 74, 0.3);
+  background: rgba(214, 51, 74, 0.03);
+}
+
+.scopeChoice.scopeChosen {
+  border-color: var(--color-teal);
+  background: rgba(214, 51, 74, 0.06);
+}
+
+.scopeChoiceIcon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(214, 51, 74, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.82rem;
+  color: var(--color-teal);
+}
+
+.scopeChoiceLabel {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.scopeChoiceDesc {
+  font-size: 0.68rem;
+  color: var(--color-ink-faint);
+  text-align: center;
+}
+
+.confirmActions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.cancelBtn {
+  padding: 9px 20px;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-ink-muted);
+  border: 1px solid var(--color-sand-border);
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-family: inherit;
+  font-weight: 500;
+  transition: background 0.15s;
+}
+
+.cancelBtn:hover {
+  background: var(--color-sand);
+}
+
+/* ── Upload Confirm Popup ─────────────────────────────────────── */
+
+.uploadConfirmOverlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(20, 20, 19, 0.45);
+  border-radius: inherit;
+  z-index: 25;
+}
+
+.uploadConfirmCard {
+  width: min(410px, 100%);
+  background: #ffffff;
+  border: 1px solid var(--color-sand-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xl);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.uploadConfirmHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.uploadConfirmHeader i {
+  color: var(--color-teal);
+  font-size: 1rem;
+}
+
+.uploadConfirmTitle {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.uploadConfirmText {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--color-ink-muted);
+  line-height: 1.5;
+}
+
+.uploadConfirmMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.uploadConfirmPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius-full);
+  background: rgba(214, 51, 74, 0.08);
+  border: 1px solid rgba(214, 51, 74, 0.15);
+  color: #d6334a;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.uploadConfirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@media (max-width: 1080px) {
+  .welcomeStage {
+    justify-content: flex-start;
+    padding-top: 28px;
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 768px) {
+  .topBar {
+    padding: 10px 16px;
+  }
+
+  .tipAnchor {
+    inset-inline-start: 10px;
+  }
+
+  .tipTrigger {
+    width: 28px;
+    height: 28px;
+    font-size: 0.9rem;
+  }
+
+  .tipPopover {
+    width: min(300px, calc(100vw - 24px));
+  }
+
+  .pageDropHint {
+    inset: 10px 12px 80px;
+    font-size: 0.82rem;
+    gap: 8px;
+  }
+
+  .welcomeStage {
+    padding: 22px 16px 24px;
+  }
+
+  .welcomeTitle {
+    font-size: var(--text-xl);
+  }
+
+  .welcomeSub {
+    font-size: var(--text-base);
+  }
+}
+
+
+/* ── RTL ─────────────────────────────────────────────────────────
+   The welcome-state lockup self-centres with a percentage translate, and a
+   percentage translate does not mirror with direction — flip it by hand.
+
+   The DOCKED state deliberately has no RTL rule: it positions with
+   inset-inline-end + translate(0, -50%), both already direction-agnostic.
+   (The pre-rebrand rule here also pinned height:96px, which would undo the
+   logo resize — do not reinstate it.) */
+/* :not(docked) matters: this selector is (0,2,0) and would otherwise outrank
+   .topBarLogoDocked (0,1,0), re-applying the -50% centring shift to the
+   docked logo and pushing it clean off the pane's leading edge in RTL. */
+:global([dir='rtl']) .topBarLogoLink:not(.topBarLogoDocked) {
+  transform: translate(-50%, -50%);
+}

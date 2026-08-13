@@ -1,0 +1,72 @@
+.appShell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 100dvh;
+  background: var(--color-sand-deep);
+  overflow: hidden;
+}
+
+/* Recessed gutter surface so the floating sidebar bubble (and the bento
+   cards on the consultation page) read as detached panels sitting on top. */
+.workspace {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+  --sidebar-width: 64px;
+  background: var(--color-sand-deep);
+}
+
+.mainContent {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.routeViewport {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+.routeViewport > * {
+  min-width: 0;
+  /* slideUpIn, NOT fadeSlideInSoft: the soft variant animates a 3px blur,
+     and rasterizing a blur across the whole route viewport on every
+     navigation stalls the compositor on weaker GPUs. Opacity + transform
+     composite for free. */
+  animation: slideUpIn var(--motion-base) var(--motion-ease-out) both;
+}
+
+/* Empty placeholder while a code-split route chunk is downloading. Reserves
+   space without animating so the user sees a stable layout shell. */
+.routeFallback {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Floating burger — only visible on small screens where the rail is hidden. */
+
+.mobileSidebarBtn:hover {
+  background: var(--color-teal-hover);
+  transform: translateY(-1px);
+}
+
+.mobileSidebarBtn:active {
+  transform: scale(0.95);
+}
+
+@media (max-width: 768px) {
+  .mobileSidebarBtn {
+    display: flex;
+  }
+}

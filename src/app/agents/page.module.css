@@ -1,0 +1,1128 @@
+/* ── My Agents Page ────────────────────────────────────────────── */
+
+.page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  /* Recessed grey gutter, matching the shell + other pages, so the white
+     floating sidebar reads consistently against every page. */
+  background-color: var(--color-sand-deep);
+  padding: 12px;
+  overflow: hidden;
+}
+
+/* The floating rounded card — same treatment as the assistant .chatPane —
+   holds the header + agents grid and scrolls internally. */
+.card {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-sand, #fff);
+  border: 1px solid var(--color-sand-border, #e2e1e1);
+  border-radius: var(--radius-lg, 20px);
+  box-shadow: var(--shadow-sm);
+  padding: 32px 40px;
+  gap: 28px;
+  overflow-y: auto;
+  animation: fadeIn var(--motion-base) var(--motion-ease-soft) both;
+}
+
+.pageModalOpen {
+  overflow: hidden;
+  padding: 0;
+  gap: 0;
+}
+
+/* ── Fullscreen chat ─────────────────────────────────────────── */
+
+.chatFullscreenWrap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+  overflow: hidden;
+  z-index: 10;
+  /* Recessed sand gutter + 12px padding so the white chat reads as a floating
+     rounded card — same framing as the assistant / consultation chat pages
+     (.page > .chatPane), instead of an edge-to-edge white panel. */
+  background: var(--color-sand-deep);
+  padding: 12px;
+}
+
+.chatFullscreenModal {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  background: var(--color-sand, #ffffff);
+  border: 1px solid var(--color-sand-border, #e2e1e1);
+  border-radius: var(--radius-lg, 20px);
+  box-shadow: var(--shadow-sm);
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ── Fullscreen welcome (first screen): float the composer to the vertical
+   centre, matching the assistant / consultation hero state. The welcome copy
+   anchors just above it; the spacer below grows to push everything to centre. */
+.chatWelcomeMode .chatWelcome {
+  justify-content: flex-end;
+  padding-bottom: 16px;
+}
+
+.chatBottomSpacer {
+  flex: 0 1 auto;
+  flex-grow: 0;
+  min-height: 0;
+  transition: flex-grow var(--motion-slow) var(--motion-ease-out);
+}
+
+.chatWelcomeMode .chatBottomSpacer {
+  flex-grow: 1;
+}
+
+/* ── Page header ─────────────────────────────────────────────── */
+
+.pageHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--color-sand-border);
+  background: transparent;
+  animation: fadeSlideInSoft var(--motion-slow) var(--motion-ease-out) both;
+}
+
+.pageBrandLockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.pageBrandLogo {
+  height: 44px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+
+/* The single accent rule — parts the brand mark from the page
+   identity; the only gold on the page. */
+.pageBrandRule {
+  width: 2px;
+  height: 52px;
+  border-radius: 2px;
+  background: var(--color-gold);
+  opacity: 0.75;
+  flex-shrink: 0;
+}
+
+.pageTitle {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--color-ink);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.createBtn {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: var(--color-teal);
+  color: #ffffff;
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: var(--text-sm);
+  border-radius: var(--radius-full);
+  border: none;
+  cursor: pointer;
+  transition: background var(--t-base), transform var(--t-fast), box-shadow var(--t-base);
+  flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+}
+
+.createBtn:active {
+  transform: translateY(0);
+}
+
+.createBtn:hover {
+  background: var(--color-teal-dark);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.createBtn:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 2px;
+}
+
+/* ── Grid ────────────────────────────────────────────────────── */
+
+.grid {
+  display: grid;
+  /* min(260px, 100%) lets columns shrink below 260px on narrow containers
+     (e.g. when the laptop-width sidebar opens and squeezes the main column)
+     instead of overflowing horizontally and clipping the trailing card. */
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 20px;
+  /* Reserve room at the bottom so the last row isn't clipped by the page's
+     bottom edge / scroll container — the grid is the final flex child. */
+  padding-bottom: 24px;
+  animation: fadeIn var(--motion-base) var(--motion-ease-soft) both;
+  animation-delay: 80ms;
+}
+
+/* ── Add card (dashed placeholder) ──────────────────────────── */
+
+.addCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: transparent;
+  border: 2px dashed var(--color-sand-border);
+  border-radius: var(--radius-lg);
+  padding: 36px 20px;
+  cursor: pointer;
+  transition: transform var(--t-base), background var(--t-base), background-color var(--t-base), color var(--t-base), border-color var(--t-base), box-shadow var(--t-base), opacity var(--t-base);
+  color: var(--color-ink-faint);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: var(--text-sm);
+  min-height: 200px;
+  animation: fadeSlideInSoft var(--motion-slow) var(--motion-ease-out) both;
+}
+
+.addCard:hover {
+  border-color: var(--color-teal);
+  color: var(--color-teal);
+  background: var(--color-teal-tint);
+  transform: translateY(-3px);
+}
+
+.addCard:active {
+  transform: translateY(-1px);
+}
+
+.addIcon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-full);
+  background: var(--color-sand-deep);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  transition: background var(--t-fast);
+}
+
+.addCard:hover .addIcon {
+  background: var(--color-teal-tint);
+  color: var(--color-teal);
+}
+
+/* ── Agent Card ──────────────────────────────────────────────── */
+
+.agentCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #ffffff;
+  border: 1px solid var(--color-sand-border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  box-shadow: var(--shadow-sm);
+  /* Only transform transitions here — it composites on the GPU. The hover
+     elevation shadow is faded in via the ::after pseudo-element's opacity
+     (also composited) instead of transitioning box-shadow directly, which
+     would force a non-composited paint on every frame. */
+  transition: transform var(--t-base);
+  /* `visible` so the absolutely-positioned hover controls aren't clipped at
+     the card's top-inline-end corner. */
+  overflow: visible;
+  animation: fadeSlideInSoft var(--motion-slow) var(--motion-ease-out) both;
+}
+
+/* Hover elevation shadow — transparent fill so it only draws the outer shadow
+   around the card perimeter; fading its opacity keeps the lift composited. */
+.agentCard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--shadow-md);
+  opacity: 0;
+  transition: opacity var(--t-base);
+  pointer-events: none;
+}
+
+.agentCard:active {
+  transform: translateY(-1px);
+}
+
+.agentCard:hover {
+  /* Neutral lift — the green-tinted hover shadow + green border are gone, so
+     no dark green survives on the resting/interaction layer. */
+  transform: translateY(-2px);
+}
+
+.agentCard:hover::after {
+  opacity: 1;
+}
+
+/* ── Card controls — hover/focus-revealed edit + delete ──────── */
+
+.cardTopBar {
+  position: absolute;
+  top: 12px;
+  inset-inline-end: 12px;
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  z-index: 2;
+  transition: opacity var(--t-fast);
+}
+
+.agentCard:hover .cardTopBar,
+.agentCard:focus-within .cardTopBar {
+  opacity: 1;
+}
+
+/* ── Identity (name only) ────────────────────────────────────── */
+
+.cardIdentity {
+  margin: 0;
+  /* Leave room on the trailing edge so a long name never slides under the
+     hover-revealed control chips. */
+  padding-inline-end: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+/* ── Loading skeletons (shimmer) ─────────────────────────────── */
+
+.skeletonCard {
+  height: 220px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(90deg, #f1f1f0 25%, #fafafa 37%, #f1f1f0 63%);
+  background-size: 400px 100%;
+  animation: shimmer 1.4s linear infinite;
+  border: 1px solid var(--color-sand-border);
+}
+
+.cardName {
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--color-ink);
+  text-align: start;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ── Learned behavior — clean inline section ─────────────────── */
+
+.cardBehaviorSection {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--color-sand-border);
+}
+
+.cardBehaviorIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-header-bg);
+  font-size: 0.72rem;
+  margin-inline-end: 6px;
+}
+
+.cardBehaviorBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cardBehaviorLabel {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-ink-faint);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.cardBehaviorRow {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  overflow: hidden;
+  text-align: start;
+}
+
+.cardBehaviorText {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cardBehaviorEmpty {
+  font-style: italic;
+  opacity: 0.55;
+}
+
+/* ── Inline meta row (replaces pill bubbles) ─────────────────── */
+
+.cardInfoRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 0;
+}
+
+.cardMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+
+.cardMeta i {
+  font-size: 0.75em;
+  color: var(--color-ink-muted);
+}
+
+.cardMetaCount {
+  font-weight: 700;
+  color: var(--color-ink);
+  font-size: var(--text-xs);
+}
+
+.cardMetaLabel { color: var(--color-ink-faint); }
+
+.cardMetaDivider {
+  width: 1px;
+  height: 14px;
+  background: var(--color-sand-border);
+}
+
+.cardMetaAccent {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-xs);
+  color: var(--color-header-bg);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cardMetaAccent i { font-size: 0.78em; }
+
+/* ── Chat CTA — solid theme color with animated arrow ────────── */
+
+.chatBtn {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 16px;
+  background: var(--color-teal);
+  color: #ffffff;
+  border: none;
+  border-radius: var(--radius-md);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--t-fast), transform var(--t-fast), box-shadow var(--t-fast);
+  box-shadow: var(--shadow-sm);
+}
+
+.chatBtn:active {
+  transform: translateY(0);
+}
+
+.chatBtn:hover {
+  background: var(--color-teal-dark);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.chatBtn:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 2px;
+}
+
+.chatBtnArrow {
+  font-size: 0.78em;
+  margin-inline-start: 2px;
+  transition: transform var(--t-fast);
+}
+
+.chatBtn:hover .chatBtnArrow { transform: translateX(2px); }
+
+
+/* ── Banner controls — frosted glass edit / delete ───────────── */
+
+.editBtn,
+.deleteBtn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(60, 60, 58, 0.12);
+  background: rgba(255, 255, 255, 0.95);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 0.72rem;
+  color: var(--color-ink-faint);
+  box-shadow: var(--shadow-sm);
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast), transform var(--t-fast), box-shadow var(--t-fast);
+}
+
+.editBtn:hover {
+  background: #ffffff;
+  border-color: var(--color-ink-muted);
+  color: var(--color-ink);
+  transform: scale(1.08);
+  box-shadow: var(--shadow-md);
+}
+
+.deleteBtn:hover {
+  background: var(--color-error);
+  border-color: var(--color-error);
+  color: #ffffff;
+  transform: scale(1.08);
+  box-shadow: var(--shadow-md);
+}
+
+.editBtn:focus-visible,
+.deleteBtn:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 2px;
+}
+
+/* ── Legacy stubs ─────────────────────────────────────────────── */
+
+.avatarWrap { position: relative; flex-shrink: 0; }
+.cardMonogram { display: none; }
+.cardHead { display: flex; align-items: center; gap: 12px; }
+.cardRole { display: none; }
+.cardInfo { flex: 1; min-width: 0; }
+.avatarInitial { display: none; }
+.onlineDot { display: none; }
+.tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.tag {
+  font-size: var(--text-xs); padding: 3px 9px;
+  background: var(--color-sand); border: 1px solid var(--color-sand-border);
+  border-radius: var(--radius-full); color: var(--color-ink-muted);
+}
+
+/* ── Modal shared ──────────────────────────────────────────────
+   .overlay / .modal / .modalHeader / .modalTitle / .modalSub /
+   .closeBtn primitives compose from src/components/common/Modal.module.css.
+   Agents-specific variants (.chatModal, .confirmModal, etc.) extend
+   .modal locally below. */
+
+.overlay {
+  composes: overlay from '../../components/common/Modal.module.css';
+  overscroll-behavior: contain;
+}
+
+.docPreviewSidebar {
+  position: fixed;
+  /* Slot below the global Header so the brand bar stays visible across the
+     full width. Header heights are: 86px default, 74px @ ≤1280px, 68px @
+     ≤768px. The media-queries below match those exactly. */
+  top: 86px;
+  inset-inline-end: 0;
+  bottom: 0;
+  width: min(50vw, 720px);
+  background: #ffffff;
+  /* Sits above the chat overlay (z-index 1000). The viewer is portaled
+     to <body> so this z-index works against the root stacking context. */
+  z-index: 1200;
+  box-shadow: -10px 0 30px rgba(0, 0, 0, 0.18);
+  display: flex;
+  animation: docPreviewSidebarIn 0.24s var(--motion-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+@media (max-width: 1280px) {
+  .docPreviewSidebar { top: 74px; }
+}
+
+@media (max-width: 768px) {
+  .docPreviewSidebar { top: 68px; }
+}
+
+@media (max-width: 640px) {
+  /* Stacked nav at small widths — header collapses to a variable height.
+     `min-height: 54px` is what the header settles at after stacking, but
+     it can grow taller; falling back to top:0 here keeps the layout
+     intact even if the header wraps. */
+  .docPreviewSidebar { top: 0; }
+}
+
+/* ── Shift the chat off-centre while a document preview is open so the
+   chat isn't hidden behind the viewer panel ───────────────────────────
+   Centered modal: pin to the left half instead of dead-centre.
+   Fullscreen wrap: trim the right side by the viewer's width so the chat
+   never sits beneath it. */
+.chatWithDocOpen.overlay {
+  justify-content: flex-start;
+  padding-inline-start: 24px;
+  padding-inline-end: calc(min(50vw, 720px) + 24px);
+}
+
+.chatWithDocOpen.chatFullscreenWrap {
+  inset-inline-end: min(50vw, 720px);
+}
+
+.chatModalShifted.chatModal {
+  /* In modal mode the chat box becomes narrower so it visually balances the
+     viewer next to it (rather than getting partly hidden behind it). */
+  max-width: min(520px, calc(100vw - min(50vw, 720px) - 48px));
+}
+
+@media (max-width: 900px) {
+  /* On narrow screens the doc viewer takes the whole viewport — there's
+     no room to shift the chat, so undo the offsets to avoid double-
+     squeezing the layout. */
+  .chatWithDocOpen.overlay {
+    padding-inline-start: 0;
+    padding-inline-end: 0;
+  }
+  .chatWithDocOpen.chatFullscreenWrap {
+    inset-inline-end: 0;
+  }
+  .chatModalShifted.chatModal {
+    max-width: 540px;
+  }
+}
+
+.docPreviewSidebar > * { flex: 1; min-width: 0; }
+
+.docPreviewLoading {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-ink-muted);
+  font-size: 0.88rem;
+}
+
+@keyframes docPreviewSidebarIn {
+  from { transform: translateX(20px); opacity: 0; }
+  to   { transform: translateX(0);   opacity: 1; }
+}
+
+@media (max-width: 900px) {
+  .docPreviewSidebar { width: 100vw; }
+}
+
+.uploadRowClickable { cursor: pointer; }
+.uploadRowClickable:hover .uploadBarFilename,
+.uploadRowClickable:hover .uploadPanelRowFilename {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.modal {
+  composes: modal from '../../components/common/Modal.module.css';
+}
+
+.chatModal {
+  position: relative;
+  max-width: 720px;
+  height: calc(100vh - 80px);
+  max-height: 800px;
+}
+
+/* ── Chat modal header layout ────────────────────────────────── */
+
+.chatHeaderFullscreenPad { padding: 16px 24px; }
+
+.chatHeaderLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.chatHeaderRight {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chatHeaderBackBtn { margin-inline-end: 8px; }
+
+.chatHeaderAvatar {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.9rem;
+  flex-shrink: 0;
+  border: 2px solid var(--color-sand-border);
+  background: var(--avatar-bg, var(--color-teal));
+}
+
+/* ── Welcome screen (pre-first-message) ──────────────────────── */
+
+.chatWelcome {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  gap: 10px;
+  text-align: center;
+}
+
+.chatWelcomeAvatar {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 700;
+  font-size: 1.2rem;
+  border: 3px solid var(--color-teal);
+  box-shadow: 0 0 0 6px var(--color-teal-tint);
+  background: var(--avatar-bg, var(--color-teal));
+}
+
+.chatWelcomeStartLine {
+  font-size: var(--text-base);
+  color: var(--color-ink-muted);
+}
+
+.chatWelcomeStartName { color: var(--color-ink); }
+
+.chatWelcomeDesc {
+  font-size: var(--text-sm);
+  color: var(--color-ink-faint);
+  max-width: 360px;
+}
+
+.chatWelcomeSystemPrompt {
+  font-size: var(--text-sm);
+  color: var(--color-ink-faint);
+  max-width: 360px;
+  margin: 0;
+  font-style: italic;
+}
+
+.chatWelcomeBehavior {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  max-width: 360px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.chatWelcomeBehavior i { font-size: 0.7em; }
+
+.chatWelcomeMeta {
+  font-size: var(--text-xs);
+  color: var(--color-ink-faint);
+  margin: 0;
+  opacity: 0.7;
+}
+
+.chatWelcomeMeta i { margin-inline-end: 5px; }
+
+.chatModalDropHint {
+  position: absolute;
+  inset: 14px;
+  border: 2px dashed rgba(214, 51, 74, 0.52);
+  border-radius: var(--radius-lg);
+  background: rgba(214, 51, 74, 0.1);
+  color: #d6334a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  z-index: 90;
+  animation: fadeIn 0.18s ease;
+}
+
+.chatModalDropHint i { font-size: 0.95rem; }
+
+.modalHeader {
+  composes: modalHeader from '../../components/common/Modal.module.css';
+}
+
+.modalTitle {
+  composes: modalTitle from '../../components/common/Modal.module.css';
+}
+
+.modalSub {
+  composes: modalSub from '../../components/common/Modal.module.css';
+}
+
+.closeBtn {
+  composes: closeBtn from '../../components/common/Modal.module.css';
+}
+
+.backBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast);
+}
+
+.globalDropOverlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.66);
+  color: #ffffff;
+  z-index: var(--z-drop-overlay);
+  pointer-events: none;
+  flex-direction: column;
+  gap: 16px;
+  animation: fadeIn 0.12s ease both;
+}
+
+.globalDropOverlay .dropBoxIcon {
+  width: 96px; height: 96px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.08);
+  font-size: 36px;
+}
+
+.globalDropOverlay .dropBoxLabel { font-size: 18px; font-weight: 600; opacity: 0.95; }
+
+.backBtn:hover {
+  background: var(--color-sand);
+  color: var(--color-ink);
+}
+
+/* ── Form fields ─────────────────────────────────────────────── */
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+
+.label {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--color-ink-muted);
+  font-weight: 400;
+}
+
+.input {
+  padding: 10px 14px;
+  border: 1.5px solid var(--color-sand-border);
+  border-radius: var(--radius-md);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: var(--text-base);
+  color: var(--color-ink);
+  background: #ffffff;
+  outline: none;
+  /* `start` follows the input's dir attribute, so Arabic placeholders
+     align right and English ones align left without per-locale CSS. */
+  text-align: start;
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  /* Some browsers ignore the input's dir when positioning the
+     placeholder caret/text. Forcing `text-align: start` and explicit
+     unicode-bidi keeps the placeholder mirrored under RTL. */
+  text-align: start;
+  unicode-bidi: plaintext;
+}
+
+.input:focus {
+  border-color: var(--color-teal);
+  box-shadow: 0 0 0 3px var(--color-teal-glow);
+}
+
+.inputError {
+  border-color: var(--color-error) !important;
+  box-shadow: 0 0 0 3px rgba(192, 38, 56, 0.15) !important;
+}
+
+.textarea {
+  padding: 10px 14px;
+  border: 1.5px solid var(--color-sand-border);
+  border-radius: var(--radius-md);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: var(--text-base);
+  color: var(--color-ink);
+  background: #ffffff;
+  outline: none;
+  resize: vertical;
+  line-height: 1.6;
+  text-align: start;
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+}
+
+.textarea:focus {
+  border-color: var(--color-teal);
+  box-shadow: 0 0 0 3px var(--color-teal-glow);
+}
+
+/* ── Upload drop zone ────────────────────────────────────────── */
+
+.uploadZone {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 24px;
+  border: 2px dashed var(--color-sand-border);
+  border-radius: var(--radius-md);
+  background: var(--color-sand);
+  cursor: pointer;
+  transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast);
+  text-align: center;
+}
+
+.uploadZone:hover { border-color: var(--color-teal); background: var(--color-teal-tint); }
+.uploadZone:focus-visible { outline: 3px solid var(--color-teal-glow); outline-offset: 2px; }
+.uploadZoneActive { border-color: var(--color-teal); background: var(--color-teal-tint); }
+.uploadIcon { font-size: 1.5rem; color: var(--color-ink-faint); }
+.uploadZone:hover .uploadIcon { color: var(--color-teal); }
+.uploadZoneActive .uploadIcon { color: var(--color-teal); }
+.uploadText { font-size: var(--text-sm); color: var(--color-ink-muted); }
+.uploadHint { font-size: var(--text-xs); color: var(--color-ink-faint); }
+.fileList { display: flex; flex-direction: column; gap: 6px; }
+
+.fileItem {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px;
+  background: var(--color-sand);
+  border: 1px solid var(--color-sand-border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+
+.fileItem i { color: var(--color-ink-muted); flex-shrink: 0; }
+.fileName { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink); }
+.fileChunks { font-size: var(--text-xs); color: var(--color-ink-faint); flex-shrink: 0; }
+.removeFile { background: none; border: none; color: var(--color-ink-faint); cursor: pointer; padding: 2px 4px; border-radius: var(--radius-sm); font-size: 0.8rem; transition: color var(--t-fast); }
+.removeFile:hover { color: var(--color-error); }
+
+.uploadError {
+  font-size: var(--text-sm); color: var(--color-error);
+  background: rgba(192, 38, 56,0.08);
+  border: 1px solid rgba(192, 38, 56,0.2);
+  border-radius: var(--radius-md);
+  padding: 8px 12px;
+}
+
+/* ── Modal actions ───────────────────────────────────────────── */
+
+.actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 4px; }
+
+.cancelBtn {
+  padding: 10px 20px;
+  background: transparent;
+  border: 1px solid var(--color-sand-border);
+  border-radius: var(--radius-full);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast);
+}
+
+.cancelBtn:hover { background: var(--color-sand); border-color: var(--color-ink-faint); }
+
+.saveBtn {
+  padding: 10px 24px;
+  background: var(--color-header-bg);
+  border: none;
+  border-radius: var(--radius-full);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: var(--text-sm);
+  color: #ffffff;
+  cursor: pointer;
+  transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast);
+}
+
+.saveBtn:hover { background: var(--color-teal-dark); box-shadow: var(--shadow-md); }
+.saveBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── Chat modal ─────────────────────────────────────────────── */
+
+.chatContainer { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+.chatBody { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+.chatComposer { display: flex; flex-direction: column; gap: 0; flex-shrink: 0; }
+
+.chatUploadBarArea {
+  position: relative; flex-shrink: 0; width: 100%;
+  display: flex; justify-content: center;
+  margin-bottom: -20px; z-index: 5;
+  animation: chatUploadBarEnter 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes chatUploadBarEnter {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.chatUploadBar {
+  position: relative;
+  width: calc(100% - 72px); max-width: 720px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 18px 24px;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  border: 1.5px solid var(--color-sand-border); border-bottom: none;
+  background: #fdf1f3; color: var(--color-ink);
+  font-size: 0.78rem; box-shadow: 0 -6px 20px rgba(0,0,0,0.04);
+  font-family: inherit; text-align: start; cursor: default;
+}
+
+.chatUploadBarClickable { cursor: pointer; }
+.chatUploadBarClickable:hover { background: #fde9ec; }
+.chatUploadBarOpen { border-top-left-radius: 0; border-top-right-radius: 0; border-top-color: transparent; margin-top: -1px; box-shadow: none; }
+.chatUploadBarIcon { font-size: 0.82rem; color: var(--color-teal); flex-shrink: 0; width: 18px; text-align: center; line-height: 1; }
+.chatUploadBarIconDone { color: var(--color-success, #5ab891); }
+.chatUploadBarIconError { color: var(--color-error, #c02638); }
+.chatUploadBarName { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.82rem; font-weight: 500; color: var(--color-ink); }
+.chatUploadBarCount { font-size: 0.72rem; color: var(--color-ink-faint); flex-shrink: 0; white-space: nowrap; }
+.chatUploadBarChevron { font-size: 0.66rem; color: var(--color-ink-faint); flex-shrink: 0; }
+.chatUploadBarRemove { width: 18px; height: 18px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--color-ink-faint); display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem; line-height: 1; flex-shrink: 0; cursor: pointer; }
+.chatUploadBarRemove:hover { border-color: var(--color-sand-border); color: var(--color-ink); background: rgba(255,255,255,0.7); }
+.chatUploadBarTrack { position: absolute; left: 38px; right: 18px; bottom: 10px; height: 3px; background: var(--color-sand-border); border-radius: 2px; overflow: hidden; }
+.chatUploadBarTrack:has(.chatUploadBarFillDone) { display: none; }
+.chatUploadBarFill { height: 100%; border-radius: 2px; background: var(--color-teal); transition: width 0.35s ease-out; }
+.chatUploadBarFillDone { background: var(--color-success, #5ab891); }
+.chatUploadBarFillError { background: var(--color-error, #c02638); }
+
+.chatUploadPanel {
+  position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+  width: calc(100% - 72px); max-width: 720px;
+  background: #fdf1f3;
+  border: 1.5px solid var(--color-sand-border); border-bottom: none;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  box-shadow: 0 -8px 24px rgba(0,0,0,0.06);
+  padding: 10px 14px 8px;
+  display: flex; flex-direction: column; gap: 4px;
+  max-height: 240px; overflow-y: auto; z-index: 40;
+}
+
+.chatUploadPanelRow { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; column-gap: 8px; row-gap: 5px; align-items: center; padding: 8px 10px; border-radius: var(--radius-md); font-size: 0.8rem; }
+.chatUploadPanelRowIcon { grid-row: 1; grid-column: 1; font-size: 0.82rem; color: var(--color-teal); width: 18px; text-align: center; line-height: 1; }
+.chatUploadPanelRowIconDone { color: var(--color-success, #5ab891); }
+.chatUploadPanelRowIconError { color: var(--color-error, #c02638); }
+.chatUploadPanelRowName { grid-row: 1; grid-column: 2; font-weight: 500; color: var(--color-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chatUploadPanelRowRemove { grid-row: 1; grid-column: 3; width: 18px; height: 18px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--color-ink-faint); display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem; line-height: 1; cursor: pointer; }
+.chatUploadPanelRowRemove:hover { border-color: var(--color-sand-border); color: var(--color-ink); background: rgba(255,255,255,0.7); }
+.chatUploadPanelRowStatus { grid-row: 1; grid-column: 3; font-size: 0.68rem; font-weight: 600; padding: 2px 8px; border-radius: var(--radius-full); white-space: nowrap; }
+.chatUploadPanelRowStatusDone { background: rgba(90, 184, 145,0.1); color: #2f7d5c; }
+.chatUploadPanelRowStatusError { background: rgba(192, 38, 56,0.08); color: var(--color-error, #c02638); }
+.chatUploadPanelRowStatusUploading { background: rgba(214, 51, 74,0.07); color: #d6334a; }
+.chatUploadPanelRowTrack { grid-row: 2; grid-column: 2 / 3; height: 3px; background: var(--color-sand-border); border-radius: 2px; overflow: hidden; }
+.chatUploadPanelRowTrack:has(.chatUploadBarFillDone) { display: none; }
+
+/* ── Rating bar ──────────────────────────────────────────────── */
+
+.ratingBar { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--color-sand-border); background: var(--color-sand); flex-shrink: 0; }
+.ratingQuestion { font-size: var(--text-sm); color: var(--color-ink-muted); }
+.ratingBtns { display: flex; gap: 12px; }
+.ratingBtn { width: 40px; height: 40px; border-radius: var(--radius-full); border: 1.5px solid var(--color-sand-border); background: #fff; color: var(--color-ink-faint); font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast); }
+.ratingBtn:hover { border-color: var(--color-teal); color: var(--color-teal); background: var(--color-teal-tint); transform: scale(1.08); }
+.ratingBtnPositive.ratingBtnActive { border-color: var(--color-teal); background: var(--color-teal); color: #fff; }
+.ratingBtnNegative.ratingBtnActive { border-color: var(--color-error); background: var(--color-error); color: #fff; }
+.ratingThankYou { font-size: var(--text-sm); color: var(--color-teal); display: flex; align-items: center; gap: 6px; }
+.ratingGenerating { font-size: var(--text-sm); color: var(--color-ink-faint); display: flex; align-items: center; gap: 7px; }
+.ratingNoNewBehavior { font-size: var(--text-sm); color: var(--color-ink-muted); display: flex; align-items: center; gap: 6px; }
+
+.doneConvBtn { display: flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: var(--radius-full); border: 1px solid var(--color-sand-border); background: transparent; color: var(--color-ink-muted); font-size: var(--text-xs); font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif; cursor: pointer; transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast); white-space: nowrap; }
+.doneConvBtn:hover { border-color: var(--color-teal); color: var(--color-teal); background: var(--color-teal-tint); }
+
+.suggestionOverlay { z-index: 1100; }
+.suggestionModal { max-width: 420px; gap: 16px; }
+.suggestionText { font-size: var(--text-sm); color: var(--color-ink); line-height: 1.65; background: var(--color-sand); border: 1px solid var(--color-sand-border); border-radius: var(--radius-md); padding: 12px 14px; max-height: 180px; overflow-y: auto; resize: none; width: 100%; box-sizing: border-box; font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif; outline: none; }
+
+.confirmModal { background: #ffffff; border-radius: var(--radius-xl); box-shadow: var(--shadow-xl); padding: 28px; width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 20px; animation: slideInModal 0.22s ease; }
+.deleteWarningBox { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; background: rgba(192, 38, 56,0.07); border: 1px solid rgba(192, 38, 56,0.2); border-radius: var(--radius-md); color: var(--color-ink); }
+.deleteWarningBox i { color: var(--color-error); font-size: 1.1rem; flex-shrink: 0; margin-top: 2px; }
+.deleteWarningBox p { font-size: var(--text-sm); line-height: 1.65; margin: 0; }
+
+.dangerBtn { display: flex; align-items: center; gap: 7px; padding: 10px 22px; background: var(--color-error); border: none; border-radius: var(--radius-full); font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif; font-size: var(--text-sm); color: #ffffff; cursor: pointer; transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast); }
+.dangerBtn:hover { background: #c02638; box-shadow: var(--shadow-md); }
+
+/* ── Responsive ─────────────────────────────────────────────── */
+
+@media (max-width: 768px) {
+  .page { padding: 8px; }
+  .card { padding: 20px 16px; }
+  .pageHeader {
+    gap: 12px;
+    padding: 14px 0;
+  }
+  .pageBrandLogo { height: 28px; }
+  .pageTitle { font-size: var(--text-md); }
+  .grid { grid-template-columns: 1fr; }
+}
+/* ── RTL ─────────────────────────────────────────────────────────
+   Layout mirrors automatically via logical properties; only glyphs that
+   encode a direction need an explicit flip. */
+[dir="rtl"] .chatBtnArrow                 { transform: scaleX(-1); }
+[dir="rtl"] .chatBtn:hover .chatBtnArrow  { transform: translateX(-2px) scaleX(-1); }

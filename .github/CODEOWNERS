@@ -1,0 +1,23 @@
+# Default — both seniors review everything
+*                               @mohammadalkhatibext-del @other-senior-username
+
+# Shared backend infrastructure — seniors only
+backend/core/                   @mohammadalkhatibext-del @other-senior-username
+backend/db/                     @mohammadalkhatibext-del @other-senior-username
+backend/routers/                @mohammadalkhatibext-del @other-senior-username
+backend/main.py                 @mohammadalkhatibext-del @other-senior-username
+
+# Domain: RAG Assistant — Engineer 2 owns, seniors review
+backend/rag_assistant/          @mohammadalkhatibext-del @other-senior-username
+
+# Domain: AI Scheduler — Engineer 1 owns, seniors review
+backend/ai_scheduler/           @mohammadalkhatibext-del @other-senior-username
+
+# Domain: My Agents — Engineer 3 owns, seniors review
+backend/my_agents/             @mohammadalkhatibext-del @other-senior-username
+
+# Frontend — dedicated frontend engineer, seniors review
+src/                            @mohammadalkhatibext-del @other-senior-username
+
+# Migrations — seniors only
+migrations/                     @mohammadalkhatibext-del @other-senior-username

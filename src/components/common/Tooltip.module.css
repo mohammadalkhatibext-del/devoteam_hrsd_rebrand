@@ -1,0 +1,70 @@
+/* On-brand hover tooltip — a raised teal pill that matches the platform's
+   deep-green chrome. Rendered in a body portal with fixed positioning, so
+   coordinates are set inline by Tooltip.jsx. */
+.tooltip {
+  position: fixed;
+  z-index: 1000;
+  max-width: 240px;
+  padding: 8px 13px;
+  border-radius: 11px;
+  background: var(--color-teal, #d6334a);
+  color: #ffffff;
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow:
+    0 8px 22px rgba(214, 51, 74, 0.28),
+    0 1px 3px rgba(214, 51, 74, 0.20),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  /* Hairline gold underline accent ties it to the brand palette. */
+  border-bottom: 2px solid var(--color-gold, #fcc354);
+  transition: opacity 130ms var(--motion-ease-out, ease), transform 130ms var(--motion-ease-out, ease);
+  animation: tooltipIn 140ms var(--motion-ease-out, ease) both;
+}
+
+@keyframes tooltipIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* Caret — a small square rotated 45° behind the pill, per placement. */
+.tooltip::after {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: var(--color-teal, #d6334a);
+  transform: rotate(45deg);
+}
+
+.right::after {
+  left: -3px;
+  top: 50%;
+  margin-top: -4px;
+}
+
+.left::after {
+  right: -3px;
+  top: 50%;
+  margin-top: -4px;
+}
+
+.bottom::after {
+  top: -3px;
+  left: 50%;
+  margin-left: -4px;
+}
+
+.top::after {
+  bottom: -3px;
+  left: 50%;
+  margin-left: -4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tooltip { animation: none; }
+}

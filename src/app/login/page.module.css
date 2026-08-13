@@ -1,0 +1,423 @@
+.page {
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(900px 520px at 50% -12%, var(--color-teal-tint), transparent 62%),
+    var(--color-sand-deep);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 18px;
+  padding: 24px 16px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overflow-x: hidden;
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  animation: fadeIn var(--motion-base) var(--motion-ease-soft) both;
+}
+
+/* ── Decorative background shapes ─────────────────────────────── */
+
+.bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* Large circles */
+.bg::before {
+  content: '';
+  position: absolute;
+  width: 520px;
+  height: 520px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(60, 60, 58, 0.10);
+  top: -160px;
+  right: -120px;
+}
+
+.bg::after {
+  content: '';
+  position: absolute;
+  width: 380px;
+  height: 380px;
+  border-radius: 50%;
+  background: rgba(60, 60, 58, 0.02);
+  border: 1px solid rgba(60, 60, 58, 0.07);
+  bottom: -100px;
+  left: -80px;
+}
+
+.shape {
+  position: absolute;
+  border-radius: 50%;
+  animation: shapePulse 10s ease-in-out infinite;
+}
+
+@keyframes shapePulse {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.shapeCircle1 {
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  border: 1px solid rgba(60, 60, 58, 0.09);
+  top: 60px;
+  left: 10%;
+  animation-delay: 0.2s;
+}
+
+.shapeCircle2 {
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: rgba(248, 72, 94, 0.12);
+  border: 1px solid rgba(214, 51, 74, 0.16);
+  bottom: 18%;
+  right: 12%;
+  animation-delay: 0.9s;
+}
+
+.shapeCircle3 {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: rgba(60, 60, 58, 0.04);
+  border: 1px solid rgba(60, 60, 58, 0.10);
+  top: 38%;
+  left: 6%;
+  animation-delay: 1.4s;
+}
+
+.shapeBox1 {
+  width: 90px;
+  height: 90px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(60, 60, 58, 0.10);
+  transform: rotate(22deg);
+  top: 14%;
+  right: 18%;
+  animation-delay: 1s;
+}
+
+.shapeBox2 {
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
+  background: rgba(252, 195, 84, 0.14);
+  border: 1px solid rgba(252, 195, 84, 0.45);
+  transform: rotate(-15deg);
+  bottom: 22%;
+  left: 16%;
+  animation-delay: 1.8s;
+}
+
+.shapeBox3 {
+  width: 130px;
+  height: 130px;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(60, 60, 58, 0.08);
+  transform: rotate(10deg);
+  bottom: 8%;
+  right: 28%;
+  animation-delay: 0.5s;
+}
+
+.shapeBox4 {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  background: rgba(60, 60, 58, 0.04);
+  border: 1px solid rgba(60, 60, 58, 0.10);
+  transform: rotate(-30deg);
+  top: 55%;
+  right: 6%;
+  animation-delay: 2.2s;
+}
+
+.shapeCircle4 {
+  width: 320px;
+  height: 320px;
+  border-radius: 50%;
+  border: 1px solid rgba(60, 60, 58, 0.07);
+  bottom: -80px;
+  right: -60px;
+  animation-delay: 1.6s;
+}
+
+/* ── Card ─────────────────────────────────────────────────────── */
+
+.card {
+  position: relative;
+  z-index: 10;
+  width: min(400px, calc(100vw - 32px));
+  background: var(--color-sand);
+  border-radius: var(--radius-xl);
+  padding: 72px 40px 64px;
+  box-shadow:
+    0 0 0 1px var(--color-sand-border),
+    var(--shadow-xl);
+  display: flex;
+  flex-direction: column;
+  gap: 42px;
+  animation: scaleInSoft var(--motion-slow) var(--motion-ease-out) both;
+}
+
+/* ── Brand header ─────────────────────────────────────────────── */
+
+.brandRow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+  animation: fadeSlideInSoft var(--motion-base) var(--motion-ease-out) both;
+}
+
+.logo {
+  width: 220px;
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  margin-bottom: 14px;
+}
+
+.brandName {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-teal);
+  margin: 0;
+  line-height: 1.2;
+}
+
+.brandSub {
+  font-size: 0.7rem;
+  color: var(--color-ink-faint, #8a8a84);
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* ── Form ─────────────────────────────────────────────────────── */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: fadeIn var(--motion-base) var(--motion-ease-soft) both;
+  animation-delay: 110ms;
+}
+
+.title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-ink, #3c3c3a);
+  margin: 0 0 10px;
+  text-align: center;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.label {
+  font-size: var(--text-xs, 0.78rem);
+  font-weight: 500;
+  color: var(--color-ink-muted, #55554f);
+  letter-spacing: 0.02em;
+}
+
+.input {
+  height: 42px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-sand-border, #e2e1e1);
+  padding: 0 13px;
+  font-size: var(--text-sm, 0.875rem);
+  font-family: inherit;
+  color: var(--color-ink, #3c3c3a);
+  background: #fafafa;
+  outline: none;
+  transition: border-color var(--t-fast), box-shadow var(--t-fast), background var(--t-fast), transform var(--t-fast);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.input:focus {
+  border-color: var(--color-teal);
+  box-shadow: 0 0 0 3px var(--color-teal-glow);
+  background: #fff;
+  transform: translateY(-1px);
+}
+
+.input.inputError {
+  border-color: var(--color-error, #c02638);
+}
+
+.errorMsg {
+  font-size: var(--text-xs, 0.78rem);
+  color: var(--color-error, #c02638);
+  background: rgba(192, 38, 56, 0.07);
+  border-radius: var(--radius-sm);
+  padding: 8px 11px;
+  text-align: center;
+}
+
+.loginBtn {
+  height: 44px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: var(--color-teal);
+  color: #fff;
+  font-size: var(--text-sm, 0.9rem);
+  font-family: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--t-fast), transform var(--t-fast), box-shadow var(--t-fast);
+  margin-top: 2px;
+  letter-spacing: 0.01em;
+}
+
+.loginBtn:hover {
+  background: var(--color-teal-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 20px rgba(60, 60, 58, 0.24);
+}
+
+.loginBtn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.loginBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ── Divider ─────────────────────────────────────────────────── */
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-ink-faint, #8a8a84);
+  font-size: var(--text-xs, 0.78rem);
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--color-sand-border, #e2e1e1);
+}
+
+/* ── SSO button ──────────────────────────────────────────────── */
+
+.ssoBtn {
+  height: 44px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--color-teal);
+  background: transparent;
+  color: var(--color-teal);
+  font-size: var(--text-sm, 0.9rem);
+  font-family: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast), box-shadow var(--t-fast);
+  letter-spacing: 0.01em;
+}
+
+.ssoBtn:hover {
+  background: var(--color-teal);
+  color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 20px rgba(60, 60, 58, 0.2);
+}
+
+/* ── Language toggle ─────────────────────────────────────────── */
+
+.langRow {
+  display: flex;
+  justify-content: center;
+  margin-top: -6px;
+  animation: fadeIn var(--motion-base) var(--motion-ease-soft) both;
+  animation-delay: 180ms;
+}
+
+.langBtn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  transition: color 0.15s, background 0.15s;
+}
+
+.langBtn:hover {
+  color: var(--color-ink);
+  background: rgba(60, 60, 58, 0.06);
+}
+
+/* ── Small / short viewports ─────────────────────────────────── */
+
+@media (max-width: 480px) {
+  .card {
+    padding: 24px 22px 22px;
+    gap: 18px;
+    border-radius: 20px;
+  }
+  .logo {
+    width: 180px;
+  }
+  .form {
+    gap: 12px;
+  }
+}
+
+@media (max-height: 720px) {
+  .page {
+    gap: 12px;
+    padding: 16px 16px;
+  }
+  .card {
+    padding: 20px 28px 22px;
+    gap: 16px;
+  }
+  .logo {
+    width: 160px;
+  }
+  .brandRow {
+    gap: 6px;
+  }
+  .form {
+    gap: 10px;
+  }
+  .input {
+    height: 38px;
+  }
+  .loginBtn,
+  .ssoBtn {
+    height: 40px;
+  }
+}

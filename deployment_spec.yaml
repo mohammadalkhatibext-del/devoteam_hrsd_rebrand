@@ -1,0 +1,17 @@
+version: 1.0
+component: deployment
+env:
+  variables:
+    OCIR_AUTH_TOKEN: ${OCIR_AUTH_TOKEN}
+steps:
+  - stepType: Command
+    name: "Pull latest code and redeploy containers"
+    command: |
+      set -e
+      cd /opt/hrsd
+      git fetch origin main
+      git reset --hard origin/main
+      export OCIR_AUTH_TOKEN="${OCIR_AUTH_TOKEN}"
+      bash /opt/hrsd/scripts/deploy.sh
+    timeoutInSeconds: 600
+    runAs: ubuntu

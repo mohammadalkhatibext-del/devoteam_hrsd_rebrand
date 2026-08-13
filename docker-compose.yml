@@ -1,0 +1,72 @@
+# Devoteam AI Executive Office — multi-container stack
+#
+# Local build:   docker compose build
+# Local run:     docker compose up
+# Push to OCIR:  docker compose push
+# Pull on VM:    docker compose pull && docker compose up -d
+#
+# Override host paths for wallet/OCI config via env vars in the shell or a
+# .env.compose file (docker compose --env-file .env.compose up -d):
+#   WALLET_HOST_DIR   — defaults to /opt/oracle/wallet
+#   OCI_CONFIG_HOST_DIR — defaults to /root/.oci
+
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    image: ${REGISTRY:-ghcr.io/mohammadalkhatibext-del}/hrsd-frontend:${TAG:-latest}
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    image: ${REGISTRY:-ghcr.io/mohammadalkhatibext-del}/hrsd-backend:${TAG:-latest}
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - ${WALLET_HOST_DIR:-/opt/oracle/wallet}:/oracle/wallet:ro
+      - ${OCI_CONFIG_HOST_DIR:-/root/.oci}:/root/.oci:ro
+      - ${MS_TOKEN_CACHE_HOST_DIR:-/opt/hrsd/ms_token_cache}:/opt/ms_token_cache
+    environment:
+      - ORACLE_WALLET_DIR=/oracle/wallet
+      - OCI_CONFIG_FILE=/root/.oci/config
+      - MS_TOKEN_CACHE_DIR=/opt/ms_token_cache
+    restart: unless-stopped
+
+  chunker:
+    build:
+      context: .
+      dockerfile: Dockerfile.chunker
+    image: ${REGISTRY:-ghcr.io/mohammadalkhatibext-del}/hrsd-chunker:${TAG:-latest}
+    env_file:
+      - .env
+    volumes:
+      - ${WALLET_HOST_DIR:-/opt/oracle/wallet}:/oracle/wallet:ro
+      - ${OCI_CONFIG_HOST_DIR:-/root/.oci}:/root/.oci:ro
+    environment:
+      - ORACLE_WALLET_DIR=/oracle/wallet
+      - OCI_CONFIG_FILE=/root/.oci/config
+    restart: unless-stopped
+
+  trainer:
+    build:
+      context: .
+      dockerfile: Dockerfile.trainer
+    image: ${REGISTRY:-ghcr.io/mohammadalkhatibext-del}/hrsd-trainer:${TAG:-latest}
+    env_file:
+      - .env
+    volumes:
+      - ${WALLET_HOST_DIR:-/opt/oracle/wallet}:/oracle/wallet:ro
+      - ${OCI_CONFIG_HOST_DIR:-/root/.oci}:/root/.oci:ro
+    environment:
+      - ORACLE_WALLET_DIR=/oracle/wallet
+      - OCI_CONFIG_FILE=/root/.oci/config
+    restart: unless-stopped

@@ -1,0 +1,298 @@
+.viewer {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  background: #ffffff;
+  overflow: hidden;
+  /* Establish a local stacking context above the Sidebar (z-index: 60).
+     Without this, App.jsx's optical-centering shift can layout the route
+     viewport so its leading edge sits visually under the Sidebar — and
+     since the Sidebar wins on z-index, clicks on toolbar buttons in the
+     overlapping zone get hijacked into "New Chat", which navigates home. */
+  position: relative;
+  z-index: 70;
+  isolation: isolate;
+  /* Establishes a query container so the toolbar can collapse non-essential
+     buttons when the viewer pane is dragged narrow — instead of letting them
+     spill / overlap into a cluttered top bar. */
+  container-type: inline-size;
+  container-name: docViewer;
+}
+
+/* ── Toolbar ─────────────────────────────────────────────────── */
+
+.toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #f7f7f6;
+  border-bottom: 1px solid var(--color-sand-border, #e2e1e1);
+  flex-shrink: 0;
+  /* Belt-and-suspenders: lift the toolbar specifically above any sibling
+     overlay (e.g. DocumentSplitPane's drag overlay if it ever lingers). */
+  position: relative;
+  z-index: 1;
+}
+
+.toolbarLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.toolbarCenter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: center;
+}
+
+.toolbarRight {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: end;
+}
+
+.fileIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: rgba(214, 51, 74, 0.08);
+  color: var(--color-teal, #d6334a);
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+
+.fileName {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #2a2a28;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.toolBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  color: #55554f;
+  cursor: pointer;
+  font-size: 0.85rem;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+
+.toolBtn:hover:not(:disabled) {
+  background: rgba(214, 51, 74, 0.08);
+  color: var(--color-teal, #d6334a);
+}
+
+.toolBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.toolBtnActive {
+  background: rgba(214, 51, 74, 0.12);
+  color: var(--color-teal, #d6334a);
+}
+
+.closeBtnTool:hover:not(:disabled) {
+  background: rgba(192, 38, 56, 0.1);
+  color: #c02638;
+}
+
+.toolbarDivider {
+  width: 1px;
+  height: 18px;
+  background: var(--color-sand-border, #e2e1e1);
+  margin: 0 4px;
+}
+
+/* ── Responsive collapse ─────────────────────────────────────────
+   Toolbar buttons are tiered by importance. As the viewer pane is
+   narrowed, lower-priority controls drop out before higher-priority
+   ones. Close + zoom +/- + filename + page input always remain.
+   Tier 1 (most expendable): open-in-new-tab, reset-zoom
+   Tier 2: download, the "100%" zoom label, "Page" word
+   Tier 3 (last to go before minimum): prev/next page buttons, "/N"
+   total page count, both group dividers. */
+@container docViewer (max-width: 520px) {
+  .toolBtnTier1 { display: none; }
+  .pageInfoLabel { display: none; }
+  .toolbar { gap: 8px; padding: 10px 10px; }
+}
+
+@container docViewer (max-width: 420px) {
+  .toolBtnTier2 { display: none; }
+  .zoomLabel { display: none; }
+}
+
+@container docViewer (max-width: 340px) {
+  .toolBtnTier3 { display: none; }
+  .pageInfoTotal { display: none; }
+  .toolbarDivider { display: none; }
+  .toolbar { padding: 10px 8px; gap: 6px; }
+}
+
+.zoomLabel {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #55554f;
+  min-width: 36px;
+  text-align: center;
+}
+
+.pageInfo {
+  font-size: 0.82rem;
+  color: #55554f;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pageInfo strong {
+  color: var(--color-teal, #d6334a);
+  font-weight: 700;
+}
+
+.pageInfoLabel {
+  color: #55554f;
+}
+
+.pageInfoTotal {
+  color: #6e6e68;
+}
+
+.pageInput {
+  width: 48px;
+  padding: 3px 6px;
+  border: 1px solid var(--color-sand-border, #e2e1e1);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  color: var(--color-teal, #d6334a);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+  -moz-appearance: textfield;
+  transition: border-color 0.14s, box-shadow 0.14s;
+}
+
+.pageInput::-webkit-outer-spin-button,
+.pageInput::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.pageInput:hover {
+  border-color: rgba(214, 51, 74, 0.35);
+}
+
+.pageInput:focus {
+  outline: none;
+  border-color: var(--color-teal, #d6334a);
+  box-shadow: 0 0 0 2px rgba(214, 51, 74, 0.18);
+}
+
+/* ── Download error banner ──────────────────────────────────── */
+
+.downloadError {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: rgba(192, 38, 56, 0.08);
+  color: #c02638;
+  font-size: 0.82rem;
+  border-bottom: 1px solid rgba(192, 38, 56, 0.18);
+  flex-shrink: 0;
+}
+
+.downloadError i {
+  font-size: 0.95rem;
+}
+
+/* ── Frame ───────────────────────────────────────────────────── */
+
+.frameWrap {
+  position: relative;
+  flex: 1;
+  overflow: auto;
+  background: #f1f1f0;
+}
+
+/* DOCX zoom wrapper. PDFs zoom via the URL fragment, so they don't use this. */
+.docxScaler {
+  width: 100%;
+  height: 100%;
+}
+
+.iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: #ffffff;
+  display: block;
+}
+
+/* ── Loading / error overlays ────────────────────────────────── */
+
+.loadingOverlay,
+.errorOverlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #55554f;
+  font-size: 0.9rem;
+  z-index: 2;
+}
+
+.loadingSpinner {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid var(--color-sand-border, #e2e1e1);
+  border-top-color: var(--color-teal, #d6334a);
+  animation: dvSpin 0.8s linear infinite;
+}
+
+@keyframes dvSpin {
+  to { transform: rotate(360deg); }
+}
+
+.errorOverlay i {
+  font-size: 1.6rem;
+  color: #c02638;
+}
+
+.errorOverlay p {
+  margin: 0;
+}
+
+.errorDetail {
+  font-size: 0.78rem;
+  color: #8a8a84;
+  max-width: 80%;
+  text-align: center;
+}

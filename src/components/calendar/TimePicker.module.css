@@ -1,0 +1,233 @@
+/* ── TimePicker — custom wheel picker ── */
+
+.wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+/* ── Trigger button ── */
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  background: #fdf1f3;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 13px;
+  color: #3c3c3a;
+  cursor: pointer;
+  min-width: 130px;
+  transition: background 140ms, border-color 140ms;
+  white-space: nowrap;
+}
+
+.trigger i {
+  color: #d6334a;
+  font-size: 13px;
+}
+
+.trigger:hover {
+  background: #fde9ec;
+  border-color: rgba(214, 51, 74, 0.22);
+}
+
+.trigger:focus-visible {
+  outline: 2px solid #d6334a;
+  outline-offset: 2px;
+}
+
+/* ── Popover ── */
+.popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: var(--z-popover);
+  background: #fdf1f3;
+  border: 1px solid rgba(214, 51, 74, 0.12);
+  border-radius: 12px;
+  box-shadow: 0 18px 34px rgba(60, 60, 58, 0.14);
+  padding: 12px 12px 10px;
+  min-width: 220px;
+  animation: tpFadeIn 140ms ease both;
+}
+
+@keyframes tpFadeIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Wheel area ── */
+.wheels {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: center;
+}
+
+.colon {
+  font-size: 18px;
+  font-weight: 700;
+  color: #3c3c3a;
+  padding: 0 2px;
+  line-height: 1;
+  margin-bottom: 2px;
+  flex-shrink: 0;
+}
+
+/* ── AM/PM toggle ── */
+.periodToggle {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-left: 6px;
+}
+
+.periodBtn {
+  width: 44px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(214, 51, 74, 0.18);
+  background: #fdf1f3;
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: #55554f;
+  cursor: pointer;
+  transition: background 120ms, color 120ms, border-color 120ms;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.periodBtn:hover {
+  background: #fde9ec;
+  border-color: rgba(214, 51, 74, 0.30);
+  color: #3c3c3a;
+}
+
+.periodBtnActive {
+  background: #d6334a;
+  border-color: #d6334a;
+  color: #ffffff;
+}
+
+.periodBtnActive:hover {
+  background: #bd2c41;
+  border-color: #bd2c41;
+  color: #ffffff;
+}
+
+.periodBtn:focus-visible {
+  outline: 2px solid #d6334a;
+  outline-offset: 2px;
+}
+
+/* ── Column ── */
+.column {
+  position: relative;
+  width: 52px;
+  height: 108px;   /* shows 3 items */
+  overflow: hidden;
+}
+
+/* Fade masks top & bottom */
+.fadeMask {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    #fdf1f3 0%,
+    transparent 28%,
+    transparent 72%,
+    #fdf1f3 100%
+  );
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Highlight bar for the centre (selected) item */
+.selector {
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  right: 4px;
+  height: 36px;
+  transform: translateY(-50%);
+  background: rgba(214, 51, 74, 0.08);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ── Scroll list ──
+   NO scroll-snap-type — removed because the browser's snap engine
+   treats the spacer <li> as a snap target, which pushes index-0
+   items (scrollTop=0) back to index-1 on every scroll.
+   Snapping is handled programmatically in settle().
+*/
+.list {
+  position: relative;
+  z-index: 0;
+  height: 100%;
+  overflow-y: scroll;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.list::-webkit-scrollbar { display: none; }
+
+/* Top/bottom spacers so first and last items can reach the centre */
+.spacer {
+  height: 36px;
+  flex-shrink: 0;
+}
+
+/* ── Item ── */
+.item {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  color: #8a8a84;
+  cursor: pointer;
+  user-select: none;
+  border-radius: var(--radius-sm);
+  transition: color 100ms;
+  position: relative;
+  z-index: 3;
+}
+
+.item:hover { color: #3c3c3a; }
+
+/* ── Done button ── */
+.doneBtn {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 7px 0;
+  background: #d6334a;
+  color: #ffffff;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms;
+}
+
+.doneBtn:hover { background: #bd2c41; }
+
+.doneBtn:focus-visible {
+  outline: 2px solid #d6334a;
+  outline-offset: 2px;
+}

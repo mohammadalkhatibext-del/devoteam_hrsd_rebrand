@@ -1,0 +1,842 @@
+/* ── Shell model ──────────────────────────────────────────────────
+   .sidebar is the rail FOOTPRINT in the layout (80px, or 320px when
+   open). .surface is the visual panel inside it: a detached liquid-glass
+   bubble floating with a 12px gap on every side — never touching the
+   viewport edges. The sidebar opens ONLY via the explicit toggle.
+   Keep widths in sync with `sidebarWidth` in App.jsx. */
+.sidebar {
+  width: 80px;
+  min-height: 0;
+  height: 100%;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 60;
+  isolation: isolate;
+  /* 240ms: long enough to read as motion, short enough to feel instant.
+     Keep in sync with the .surface width transition below. */
+  transition: width 240ms var(--motion-ease-out);
+  animation: fadeIn var(--motion-base) var(--motion-ease-soft) both;
+}
+
+.sidebar.pinnedOpen {
+  width: 320px;
+}
+
+.surface {
+  position: absolute;
+  inset-block: 12px;
+  inset-inline-start: 12px;
+  width: 56px;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-lg);
+  /* Flat white card matching the page surface, so the rail blends into one
+     continuous background instead of reading as a separate tinted strip. The
+     border + shadow still delineate it as a floating panel. */
+  background: var(--color-sand, #ffffff);
+  border: 1px solid var(--color-sand-border, #e2e1e1);
+  box-shadow:
+    0 12px 32px rgba(60, 60, 58, 0.10),
+    0 1px 4px rgba(60, 60, 58, 0.05);
+  overflow: hidden;
+  transition:
+    width 240ms var(--motion-ease-out),
+    box-shadow 240ms var(--motion-ease-out);
+}
+
+.sidebar.open .surface {
+  width: 296px;
+  box-shadow:
+    0 16px 40px rgba(60, 60, 58, 0.14),
+    0 2px 6px rgba(60, 60, 58, 0.06);
+  /* The bubble pop: grows out of the rail corner with an expo ease while
+     the width transition stretches it — reads as one fluid inflation. */
+  animation: bubblePop 300ms var(--motion-ease-out) both;
+  transform-origin: top left;
+}
+
+
+@keyframes bubblePop {
+  from {
+    opacity: 0.4;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar.open .surface { animation: none; }
+}
+
+.sidebarScrollArea {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  /* Thin, quiet scrollbar — visible only enough to orient. */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(60, 60, 58, 0.18) transparent;
+}
+
+.sidebarScrollArea::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebarScrollArea::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebarScrollArea::-webkit-scrollbar-thumb {
+  background: rgba(60, 60, 58, 0.18);
+  border-radius: 999px;
+}
+
+.collapsed .sidebarScrollArea {
+  padding-inline: 6px;
+}
+
+.menuBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.menuItem {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--color-ink);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 0.98rem;
+  background: transparent;
+  cursor: pointer;
+  text-align: start;
+  transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast), transform var(--t-fast);
+}
+
+.menuItem i {
+  width: 20px;
+  text-align: center;
+  font-size: 1.04rem;
+}
+
+.menuItem:hover {
+  background: rgba(214, 51, 74, 0.07);
+  color: #d6334a;
+}
+
+.active {
+  background: rgba(214, 51, 74, 0.11);
+  color: #d6334a;
+}
+
+.sectionTitle {
+  margin-top: 10px;
+  padding: 8px 10px 4px;
+  color: var(--color-ink-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.subList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-inline: 6px;
+  margin-top: 2px;
+  margin-bottom: 6px;
+}
+
+.subItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  color: var(--color-ink);
+  text-decoration: none;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast), transform var(--t-fast);
+}
+
+.subItem:hover {
+  background: rgba(214, 51, 74, 0.07);
+  color: #d6334a;
+}
+
+.subIcon {
+  font-size: 0.85rem;
+  color: var(--color-ink-muted);
+  flex-shrink: 0;
+  transition: color var(--t-fast), transform var(--t-fast);
+}
+
+.subItem:hover .subIcon {
+  color: #d6334a;
+}
+
+.subText {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.88rem;
+}
+
+.subShowMore {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  /* Secondary brand colours (Fresh Mint, etc.) are never used for text —
+     this stayed a neutral ink until hover picks up the brand highlight. */
+  color: var(--color-ink-muted);
+  text-decoration: none;
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast);
+}
+
+.subShowMore i {
+  font-size: 0.72rem;
+  width: 7px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.subShowMore:hover {
+  background: rgba(214, 51, 74, 0.07);
+  color: #d6334a;
+}
+
+.chatList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: visible;
+  padding-inline: 4px;
+  padding-bottom: 8px;
+}
+
+.chatRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  transition: background var(--t-fast), border-color var(--t-fast), transform var(--t-fast);
+}
+
+.chatRow:hover,
+.chatRowOpen {
+  background: rgba(214, 51, 74, 0.07);
+}
+
+.chatRowOpen {
+  z-index: 6;
+}
+
+.chatRowEditing,
+.chatRowEditing:hover {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
+/* Active — currently viewed conversation */
+.chatRowActive,
+.chatRowActive:hover {
+  background: rgba(214, 51, 74, 0.12);
+  border-color: rgba(214, 51, 74, 0.22);
+}
+
+.chatRowActive .chatText {
+  font-weight: 500;
+  color: #bd2c41;
+}
+
+.chatItem {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 9px 10px;
+  display: block;
+  background: transparent;
+  color: var(--color-ink);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 0.92rem;
+  text-align: start;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color var(--t-fast);
+}
+
+.chatRenameInput {
+  flex: 1;
+  min-width: 0;
+  border: 0 !important;
+  border-radius: var(--radius-sm);
+  padding: 9px 10px;
+  background: transparent !important;
+  color: var(--color-ink);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 0.9rem;
+  outline: 0 !important;
+  margin: 0;
+  box-shadow: none !important;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.chatRenameInput:focus {
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+
+.chatRenameInput:focus-visible,
+.chatRenameInput:active {
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+
+.chatRenameInput::selection {
+  background: rgba(214, 51, 74, 0.18);
+}
+
+.chatItem:hover {
+  background: transparent;
+  color: #d6334a;
+}
+
+.chatText {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-ink);
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.chatMoreBtn {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #55554f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast), transform var(--t-fast);
+  flex-shrink: 0;
+  font-size: 0.8rem;
+}
+
+.chatMoreBtn:hover {
+  background: rgba(214, 51, 74, 0.1);
+  color: #d6334a;
+}
+
+/* Keep rows clean: the action button only materialises when the row is
+   hovered or its menu is open. Touch devices (no hover) keep it visible. */
+@media (hover: hover) {
+  .chatMoreBtn {
+    opacity: 0;
+  }
+
+  .chatRow:hover .chatMoreBtn,
+  .chatRowOpen .chatMoreBtn,
+  .chatMoreBtn:focus-visible {
+    opacity: 1;
+  }
+}
+
+.chatMenu {
+  position: absolute;
+  min-width: 148px;
+  display: flex;
+  flex-direction: column;
+  /* Clean popover: solid white, hairline border, soft drop. (It floats over
+     the opaque card, so a backdrop blur here costs paint and shows nothing.) */
+  background: #ffffff;
+  border: 1px solid var(--color-sand-border, #e2e1e1);
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(60, 60, 58, 0.16);
+  z-index: 1200;
+  overflow: hidden;
+  padding: 4px;
+  transform: translateY(-50%);
+  animation: chatMenuSlideIn var(--motion-fast) var(--motion-ease-out);
+}
+
+.chatMenuFloating {
+  top: 50%;
+}
+
+/* The surface clips overflow (needed for the hover-reveal animation), so
+   floating menus anchor INSIDE the panel near its trailing edge instead of
+   popping out over the page content. */
+.chatMenuToContent {
+  inset-inline-end: 10px;
+}
+
+.chatMenuToRight {
+  inset-inline-start: calc(100% + 6px);
+}
+
+.chatMenuToLeft {
+  inset-inline-end: calc(100% + 6px);
+}
+
+.chatMenuItem {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: #2a2a28;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: start;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 0.78rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+
+.chatMenuItem i {
+  width: 13px;
+  text-align: center;
+  font-size: 0.76rem;
+}
+
+.chatMenuItem:hover {
+  background: rgba(214, 51, 74, 0.08);
+  color: #bd2c41;
+}
+
+.chatMenuItem:hover i {
+  color: #d6334a;
+}
+
+.chatMenuDanger {
+  color: #c02638;
+}
+
+.chatMenuDanger:hover {
+  background: rgba(192, 38, 56, 0.14);
+  color: #a5202f;
+}
+
+.chatRowPinned {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* No filled circle behind the icon (brand rule) — just the glyph itself,
+   in Intense Fire so "pinned" reads as a small highlight, not a CTA. */
+.chatPinnedBadge {
+  width: 18px;
+  height: 18px;
+  border: none;
+  background: transparent;
+  color: var(--color-gold, #fcc354);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-inline-end: 2px;
+  font-size: 0.7rem;
+  opacity: 0.9;
+}
+
+@keyframes chatMenuSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) translateX(-4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-50%) translateX(0) scale(1);
+  }
+}
+
+.emptyState {
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-muted);
+  font-size: 0.86rem;
+  padding: 8px 10px;
+  background: var(--color-sand-deep, #efeeee);
+}
+
+.profileButton {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: transparent;
+  color: var(--color-ink);
+  text-align: start;
+  transition: background var(--t-fast), border-color var(--t-fast), transform var(--t-fast);
+}
+
+.profileButton:hover {
+  background: rgba(214, 51, 74, 0.07);
+}
+
+.profileAvatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--color-ink, #3c3c3a);
+  color: #ffffff;
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 0.86rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.profileName {
+  display: block;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 0.94rem;
+  color: var(--color-ink);
+}
+
+/* Pinned footer — a direct child of .surface, below the scroll area, so
+   language + account stay put while the lists scroll. */
+.bottomBlock {
+  flex-shrink: 0;
+  padding: 8px 10px 12px;
+  border-top: 1px solid var(--color-sand-border, #e2e1e1);
+}
+
+.collapsed .bottomBlock {
+  padding-inline: 6px;
+}
+
+.collapsed .sectionTitle,
+.collapsed .chatList,
+.collapsed .emptyState,
+.collapsed .subList {
+  display: none;
+}
+
+.collapsed .menuItem {
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+  padding: 0;
+  margin-inline: auto;
+  border-radius: 999px;
+  background: transparent;
+  border-color: transparent;
+}
+
+.collapsed .menuItem:hover {
+  background: rgba(214, 51, 74, 0.09);
+  border-color: transparent;
+}
+
+.collapsed .profileButton {
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+  padding: 0;
+  margin-inline: auto;
+  border-radius: 999px;
+  border-color: transparent;
+}
+
+.collapsed .profileButton:hover {
+  background: rgba(214, 51, 74, 0.09);
+  border-color: transparent;
+}
+
+.collapsed .menuItem span,
+.collapsed .profileName {
+  display: none;
+}
+
+.sidebar:not(.collapsed) .menuBlock,
+.sidebar:not(.collapsed) .sectionTitle,
+.sidebar:not(.collapsed) .subList,
+.sidebar:not(.collapsed) .chatList,
+.sidebar:not(.collapsed) .bottomBlock {
+  animation: sidebarReveal 220ms ease both;
+}
+
+@keyframes sidebarReveal {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Backdrop only participates on small screens, where the open sidebar is an
+   overlay drawer (see the media query at the bottom of this file). */
+.backdrop {
+  display: none;
+}
+
+/* ── Top row: toggle + search ─────────────────────────────────────
+   A small toolbar above the mode switcher. Open: a horizontal row.
+   Collapsed: the two icons stack vertically down the narrow pill. */
+
+.topRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 0;
+  flex-shrink: 0;
+}
+
+.searchBtn {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-ink-muted);
+  font-size: 1rem;
+  opacity: 0.85;
+  flex-shrink: 0;
+  text-decoration: none;
+  transition:
+    opacity var(--t-fast),
+    background var(--t-fast),
+    color var(--t-fast);
+}
+
+.searchBtn:hover {
+  opacity: 1;
+  background: rgba(214, 51, 74, 0.09);
+}
+
+.searchBtnActive {
+  opacity: 1;
+  color: #d6334a;
+  background: rgba(214, 51, 74, 0.1);
+}
+
+.pinBtn {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-ink-muted);
+  font-size: 1rem;
+  opacity: 0.85;
+  flex-shrink: 0;
+  transition:
+    opacity var(--t-fast),
+    background var(--t-fast),
+    color var(--t-fast);
+}
+
+/* The glyph shows a leading panel — mirror it when the layout mirrors. */
+
+.pinBtn:hover {
+  opacity: 1;
+  background: rgba(214, 51, 74, 0.09);
+}
+
+.pinBtnActive {
+  opacity: 1;
+  color: #d6334a;
+  background: rgba(214, 51, 74, 0.1);
+}
+
+/* Collapsed pill: toggle + search stack vertically, centered on the same
+   axis as the icon buttons below them. */
+.collapsed .topRow {
+  flex-direction: column;
+  padding: 10px 6px 0;
+  gap: 4px;
+  justify-content: center;
+}
+
+.collapsed .pinBtn,
+.collapsed .searchBtn {
+  width: 44px;
+  height: 44px;
+  margin-inline: auto;
+  font-size: 1.02rem;
+}
+
+/* ── Mode switcher (Assistant / Consultation / Tasks / Agents) ───
+   A Claude-style horizontal segmented control: a recessed track holding
+   the tabs. Inactive tabs are muted icons; the selected tab is a raised
+   lighter chip showing icon + label. Sits well below the top toolbar so
+   the toggle + search read as a separate row above it. */
+
+.modeSwitch {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin: 16px 12px 2px;
+  padding: 4px;
+  border-radius: 13px;
+  /* Recessed track: Light Grey, a hair darker than the white card, with an
+     inset lip — the selected tab (below) is where the brand red shows up. */
+  background: var(--color-sand-deep, #efeeee);
+  box-shadow: inset 0 1px 2px rgba(60, 60, 58, 0.08);
+  animation: sidebarReveal 220ms ease both;
+}
+
+.modeTab {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 34px;
+  min-width: 38px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: #6e6e68;
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--t-fast),
+    color var(--t-fast),
+    box-shadow var(--t-fast);
+}
+
+.modeTab i {
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+
+.modeTab:hover {
+  color: #d6334a;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+/* Selected tab — a raised lighter chip floating proud of the track. */
+.modeTabActive,
+.modeTabActive:hover {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: #ffffff;
+  color: #d6334a;
+  font-weight: 600;
+  box-shadow:
+    0 1px 3px rgba(214, 51, 74, 0.18),
+    0 0 0 1px rgba(214, 51, 74, 0.05);
+}
+
+.modeTabLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Thin rule separating the top-3 utility icons (toggle/search/new-chat)
+   from the 4 workspace-mode icons on the collapsed rail. */
+.topSeparator {
+  height: 1px;
+  margin: 4px 10px;
+  background: var(--color-sand-border, #e2e1e1);
+  flex-shrink: 0;
+}
+
+/* Collapsed rail: the switcher becomes a vertical column of plain icon
+   buttons (matching the other rail icons), so all four workspaces stay one
+   tap away. Opening reflows them back into the segmented control above. */
+.collapsed .modeSwitch {
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 6px 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.collapsed .modeTab {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  min-width: 0;
+  margin-inline: auto;
+  padding: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: #6e6e68;
+}
+
+.collapsed .modeTab i {
+  font-size: 1.02rem;
+}
+
+.collapsed .modeTab:hover {
+  background: rgba(214, 51, 74, 0.09);
+  box-shadow: none;
+}
+
+/* Active workspace on the rail — a filled Red Poppy tint so "you are here"
+   reads at a glance without a label. */
+.collapsed .modeTabActive,
+.collapsed .modeTabActive:hover {
+  flex: 0 0 auto;
+  background: var(--color-teal-tint, rgba(214, 51, 74, 0.1));
+  color: #d6334a;
+  box-shadow: none;
+}
+
+.collapsed .modeTabLabel {
+  display: none;
+}
+
+
+/* ── RTL ─────────────────────────────────────────────────────── */
+/* The bubble grows out of the rail's own corner, which swaps sides. */
+:global([dir='rtl']) .sidebar.open .surface { transform-origin: top right; }
+/* The glyph depicts a panel on the leading edge — mirror it with the layout. */
+:global([dir='rtl']) .pinBtn i { transform: scaleX(-1); }

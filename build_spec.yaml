@@ -1,0 +1,68 @@
+version: 0.1
+component: build
+timeoutInSeconds: 1200
+runAs: root
+shell: bash
+
+env:
+  variables:
+    REGISTRY_REGION: me-jeddah-1
+    REGISTRY_NAMESPACE: ax17m47hnal7
+  vaultVariables:
+    OCIR_AUTH_TOKEN: ocid1.vaultsecret.oc1.me-jeddah-1.amaaaaaa737iviyaggcuqps5pq3a5m2xzd3c2py55crki5wrpjm67x4tqnoq
+
+steps:
+  - type: Command
+    name: Login to OCI Container Registry
+    timeoutInSeconds: 60
+    command: |
+      echo "$OCIR_AUTH_TOKEN" | docker login \
+        ${REGISTRY_REGION}.ocir.io \
+        --username "${REGISTRY_NAMESPACE}/danazakarneh9@gmail.com" \
+        --password-stdin
+
+  - type: Command
+    name: Build and push frontend image
+    timeoutInSeconds: 300
+    command: |
+      docker build -f Dockerfile.frontend \
+        -t ${REGISTRY_REGION}.ocir.io/${REGISTRY_NAMESPACE}/hrsd-frontend:latest .
+      docker push ${REGISTRY_REGION}.ocir.io/${REGISTRY_NAMESPACE}/hrsd-frontend:latest
+
+  - type: Command
+    name: Build and push backend image
+    timeoutInSeconds: 600
+    command: |
+      docker build -f Dockerfile.backend \
+        -t ${REGISTRY_REGION}.ocir.io/${REGISTRY_NAMESPACE}/hrsd-backend:latest .
+      docker push ${REGISTRY_REGION}.ocir.io/${REGISTRY_NAMESPACE}/hrsd-backend:latest
+
+  - type: Command
+    name: Build and push chunker image
+    timeoutInSeconds: 600
+    command: |
+      docker build -f Dockerfile.chunker \
+        -t ${REGISTRY_REGION}.ocir.io/${REGISTRY_NAMESPACE}/hrsd-chunker:latest .
+      docker push ${REGISTRY_REGION}.ocir.io/${REGISTRY_NAMESPACE}/hrsd-chunker:latest
+
+  - type: Command
+    name: Build and push trainer image
+    timeoutInSeconds: 600
+    command: |
+      docker build -f Dockerfile.trainer \
+        -t ${REGISTRY_REGION}.ocir.io/${REGISTRY_NAMESPACE}/hrsd-trainer:latest .
+      docker push ${REGISTRY_REGION}.ocir.io/${REGISTRY_NAMESPACE}/hrsd-trainer:latest
+
+outputArtifacts:
+  - name: frontend_image
+    type: DOCKER_IMAGE
+    location: ${REGISTRY_REGION}.ocir.io/${REGISTRY_NAMESPACE}/hrsd-frontend:latest
+  - name: backend_image
+    type: DOCKER_IMAGE
+    location: ${REGISTRY_REGION}.ocir.io/${REGISTRY_NAMESPACE}/hrsd-backend:latest
+  - name: chunker_image
+    type: DOCKER_IMAGE
+    location: ${REGISTRY_REGION}.ocir.io/${REGISTRY_NAMESPACE}/hrsd-chunker:latest
+  - name: trainer_image
+    type: DOCKER_IMAGE
+    location: ${REGISTRY_REGION}.ocir.io/${REGISTRY_NAMESPACE}/hrsd-trainer:latest

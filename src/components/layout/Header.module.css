@@ -1,0 +1,340 @@
+/* ── Header ────────────────────────────────────────────────────── */
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 20px;
+  height: 86px;
+  background-color: var(--color-header-bg);
+  border-bottom: 1px solid rgba(252, 195, 84, 0.2);
+  position: sticky;
+  top: 0;
+  z-index: 900;
+  box-shadow: 0 2px 20px rgba(0, 0, 0, 0.3);
+  flex-shrink: 0;
+  animation: fadeIn var(--motion-base) var(--motion-ease-soft) both;
+}
+
+/* ── Left Controls ──────────────────────────────────────────────── */
+
+.left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.sidebarToggleBtn {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast);
+  flex-shrink: 0;
+  font-size: 1.08rem;
+}
+
+.sidebarToggleBtn:hover {
+  background: rgba(253, 241, 243, 0.18);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+/* ── Navigation ─────────────────────────────────────────────────── */
+
+.nav {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  max-width: calc(100% - 420px);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: center;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.nav::-webkit-scrollbar {
+  display: none;
+}
+
+.navLink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-full);
+  font-size: 0.81rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.70);
+  text-decoration: none;
+  transition: color var(--t-base), background var(--t-base), border-color var(--t-base), transform var(--t-fast), box-shadow var(--t-base);
+  position: relative;
+  letter-spacing: 0.01em;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.navLink:hover:not(.navLinkActive) {
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.10);
+  transform: translateY(-1px);
+}
+
+.navLinkActive {
+  color: var(--color-header-bg);
+  background: #ffffff;
+  font-weight: 400;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
+  border-color: transparent;
+  animation: scaleInSoft var(--motion-fast) var(--motion-ease-soft);
+}
+
+.navIndicator {
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 16px;
+  height: 2px;
+  background: var(--color-gold);
+  border-radius: var(--radius-full);
+  display: none; /* hidden since bg fill is cleaner */
+}
+
+/* ── User ──────────────────────────────────────────────────────── */
+
+.right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0;
+  min-width: 0;
+}
+
+.logoShell {
+  min-width: 0;
+  height: 44px;
+  /* The SVG's viewBox is cropped to the artwork, so the shell just needs to
+     match its 3.388:1 aspect with a little breathing room. */
+  width: auto;
+  padding: 0 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-sand-border);
+  background-color: #fdf1f3;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  transition: transform var(--t-fast), box-shadow var(--t-fast);
+}
+
+.logoShell:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.24);
+}
+.logoImg {
+  /* contain, not cover: the SVG carries no padding to crop, so cover would
+     clip the wordmark. */
+  width: auto;
+  height: 26px;
+  object-fit: contain;
+  display: block;
+}
+
+/* ── Language toggle ────────────────────────────────────────────── */
+
+.langBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background var(--t-base), color var(--t-base), transform var(--t-fast);
+  letter-spacing: 0.05em;
+  flex-shrink: 0;
+}
+
+.langBtn:hover {
+  background: rgba(253, 241, 243, 0.18);
+  color: #fdf1f3;
+  transform: translateY(-1px);
+}
+
+@media (max-width: 1280px) {
+  .header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    height: 74px;
+    padding: 0 16px;
+    gap: 10px;
+  }
+
+  .nav {
+    position: static;
+    left: auto;
+    transform: none;
+    z-index: auto;
+    max-width: none;
+    justify-self: center;
+  }
+
+  .left {
+    gap: 4px;
+  }
+
+  .logoShell {
+    min-width: 0;
+    height: 54px;
+    width: 172px;
+    padding-left: 2px;
+    padding-right: 5px;
+    border-radius: 14px;
+  }
+
+  .logoImg {
+    width: 100%;
+    height: 100%;
+    transform: translateX(-3px);
+  }
+}
+
+/* ── Responsive ─────────────────────────────────────────────────── */
+
+@media (max-width: 768px) {
+  .header {
+    padding: 0 12px;
+    height: 68px;
+    gap: 8px;
+  }
+
+  .left {
+    min-width: auto;
+    gap: 3px;
+  }
+
+  .right {
+    min-width: auto;
+    gap: 6px;
+  }
+
+  .navLink {
+    padding: 8px 10px;
+    font-size: 0.75rem;
+  }
+
+  .langBtn {
+    height: 36px;
+    padding: 0 8px;
+    font-size: 0.75rem;
+  }
+
+  .logoShell {
+    min-width: 0;
+    height: 44px;
+    width: 136px;
+    padding-left: 1px;
+    padding-right: 3px;
+    border-radius: 12px;
+  }
+
+  .logoImg {
+    width: 100%;
+    height: 100%;
+    transform: translateX(-2px);
+  }
+
+  .sidebarToggleBtn {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-sm);
+    font-size: 0.95rem;
+  }
+}
+
+/* ── Small screens: stack nav below the logo/controls row ─────
+   Triggered at 900px (was 640px) so the nav stops competing with the
+   logo for the same row at typical tablet/narrow-laptop widths where
+   the centered nav items used to bleed under the logo (visible as the
+   "My Tasks pill sliding under the logo" overlap). */
+
+@media (max-width: 900px) {
+  .header {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+    height: auto;
+    min-height: 54px;
+    padding: 6px 12px 0;
+    align-items: center;
+  }
+
+  .left {
+    grid-area: 1 / 1 / 2 / 2;
+    align-self: center;
+  }
+
+  .right {
+    grid-area: 1 / 2 / 2 / 3;
+    align-self: center;
+  }
+
+  .nav {
+    grid-area: 2 / 1 / 3 / 3;
+    max-width: 100%;
+    padding: 4px 0 8px;
+    gap: 2px;
+    justify-content: center;
+  }
+
+  .navLink {
+    padding: 7px 9px;
+    font-size: 0.74rem;
+  }
+
+  .logoShell {
+    height: 38px;
+    width: 112px;
+    padding-left: 1px;
+    padding-right: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  .logoImg {
+    width: 100%;
+    height: 100%;
+    transform: translateX(-2px);
+  }
+
+  .langBtn {
+    height: 34px;
+    padding: 0 7px;
+  }
+
+  .sidebarToggleBtn {
+    width: 34px;
+    height: 34px;
+  }
+}

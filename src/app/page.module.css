@@ -1,0 +1,677 @@
+﻿/* ── Home / Chat Page ──────────────────────────────────────────── */
+
+.page {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
+  padding: 12px;
+  flex: 1;
+  min-height: 0;
+  background: var(--color-sand-deep);
+  overflow: hidden;
+}
+
+.chatPane {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+  background: var(--color-sand, #fff);
+  border: 1px solid var(--color-sand-border, #e2e1e1);
+  border-radius: var(--radius-lg, 20px);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ── Top bar ─────────────────────────────────────────────────── */
+
+.topBar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  padding: 8px 28px;
+  /* Transparent, NOT white. The bar is a positioned sibling that paints above
+     .welcomeGlow, so an opaque fill here punches a hard-edged rectangle out of
+     the hero bloom — the straight line that used to cut across under the logo.
+     .chatPane already supplies the white, and the bar never overlaps the
+     scrolling message area (they are flex-column siblings), so nothing needs
+     an opaque backdrop. */
+  background: transparent;
+  flex-shrink: 0;
+  animation: fadeIn var(--motion-base) var(--motion-ease-soft) both;
+  transition: min-height 900ms cubic-bezier(0.45, 0.05, 0.15, 1);
+}
+
+/* Welcome state gives the large lockup room to breathe; the bar eases down
+   in sync with the logo glide once the conversation starts. */
+.welcomeMode .topBar {
+  min-height: 176px;
+}
+
+/* Bare lockup, no tile and no rule under it. Absolutely positioned in BOTH
+   states so the move from center to the trailing edge (first message sent)
+   is one continuous glide instead of a re-layout jump. The long symmetric
+   curve makes it read as a deliberate slide, not a snap. */
+.topBarLogoLink {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 50%;
+  transform: translate(50%, -50%);
+  height: 72px;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  transition:
+    inset-inline-end 900ms cubic-bezier(0.45, 0.05, 0.15, 1),
+    height 900ms cubic-bezier(0.45, 0.05, 0.15, 1),
+    transform 900ms cubic-bezier(0.45, 0.05, 0.15, 1),
+    opacity var(--t-fast);
+}
+
+/* Clicking the lockup returns to the assistant home. */
+.topBarLogoLink:hover { opacity: 0.8; }
+
+/* inline-end resolves to opposite physical sides per direction, so the
+   self-centering shift flips with it. */
+
+/* Conversation started: the logo compacts toward the corner of the (now
+   shallow) bar, riding up with it, and the chat title takes the center. */
+.topBarLogoDocked {
+  inset-inline-end: 20px;
+  transform: translate(0, -50%);
+  height: 46px;
+}
+
+.topBarLogo {
+  height: 100%;
+  width: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.conversationTitle {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: #2a2a28;
+  /* Leave room on both sides for the docked logo so the centered title can
+     never run underneath it. */
+  max-width: min(680px, calc(100% - 280px));
+  text-align: center;
+  animation: fadeSlideInSoft var(--motion-slow) var(--motion-ease-out) both;
+  animation-delay: 60ms;
+}
+
+/* Inner span owns the ellipsis so the title can clamp while the rule below
+   stays visible (the parent must not clip its overflow). */
+.conversationTitle > span {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The "on the record" rule — a short Dark Grey stroke that draws once when a
+   session opens, mirroring the Consultation agent's title treatment. */
+.conversationTitle::after {
+  content: '';
+  margin-top: 5px;
+  width: 22px;
+  height: 5px;
+  border-radius: 2px;
+  background: var(--color-ink, #3c3c3a);
+  transform: scaleX(0);
+  transform-origin: center;
+  animation: titleRuleDraw 0.55s var(--motion-ease-out) 0.18s both;
+}
+
+@keyframes titleRuleDraw {
+  to { transform: scaleX(1); }
+}
+
+/* ── Chat area ─────────────────────────────────────────────────── */
+
+.chatArea {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  position: relative;
+}
+
+.pageDropHint {
+  position: absolute;
+  inset: 14px 18px 86px;
+  border: 2px dashed rgba(214, 51, 74, 0.38);
+  border-radius: var(--radius-xl);
+  background: rgba(214, 51, 74, 0.08);
+  color: #d6334a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  z-index: 45;
+  animation: fadeIn var(--motion-base) var(--motion-ease-soft) both;
+}
+
+.pageDropHint i {
+  font-size: 0.95rem;
+}
+
+/* Full-screen drop overlay (used during file drag anywhere on the page) */
+.globalDropOverlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.66);
+  color: #ffffff;
+  z-index: var(--z-drop-overlay);
+  pointer-events: none; /* allow underlying drop handlers to receive events */
+  flex-direction: column;
+  gap: 16px;
+  animation: fadeIn 0.12s ease both;
+}
+
+.globalDropOverlay .dropBoxIcon {
+  width: 96px;
+  height: 96px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.08);
+  font-size: 36px;
+}
+
+.globalDropOverlay .dropBoxLabel {
+  font-size: 18px;
+  font-weight: 600;
+  opacity: 0.95;
+}
+
+/* ── Upload Strip (above chat input) ─────────────────────────── */
+
+.uploadBarArea {
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  margin-bottom: -20px;
+  z-index: 5;
+  animation: uploadBarEnter var(--motion-base) var(--motion-ease-out) forwards;
+}
+
+@keyframes uploadBarEnter {
+  from {
+    opacity: 0.01;
+    transform: translateY(14px);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+.uploadBar {
+  position: relative;
+  width: calc(100% - 72px);
+  max-width: 720px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 18px 24px;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  border: 1.5px solid var(--color-sand-border);
+  border-bottom: none;
+  background: #fdf1f3;
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.04);
+  font-family: inherit;
+  text-align: start;
+  cursor: default;
+  transition: transform var(--t-base), box-shadow var(--t-base), background var(--t-fast);
+}
+
+.uploadBarClickable {
+  cursor: pointer;
+}
+
+.uploadBarClickable:hover {
+  background: #fde9ec;
+  transform: translateY(-1px);
+  box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.06);
+}
+
+.uploadBarClickable:active {
+  transform: translateY(0);
+}
+
+.uploadBarOpen {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-top-color: transparent;
+  margin-top: -1px;
+  box-shadow: none;
+}
+
+.uploadBarIcon {
+  font-size: 0.82rem;
+  color: var(--color-teal);
+  flex-shrink: 0;
+  width: 18px;
+  text-align: center;
+  line-height: 1;
+}
+
+.uploadBarIconDone {
+  color: var(--color-success, #5ab891);
+}
+
+.uploadBarIconError {
+  color: var(--color-error, #c02638);
+}
+
+.uploadBarName {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.82rem;
+}
+
+.uploadBarFilename {
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.uploadBarErrorText {
+  color: var(--color-error, #c02638);
+  font-weight: 500;
+}
+
+.uploadRowClickable {
+  cursor: pointer;
+}
+
+.uploadRowClickable:hover .uploadBarFilename,
+.uploadRowClickable:hover .uploadPanelRowFilename {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.uploadBarCount {
+  font-size: 0.72rem;
+  color: var(--color-ink-faint);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.uploadBarChevron {
+  font-size: 0.66rem;
+  color: var(--color-ink-faint);
+  flex-shrink: 0;
+}
+
+.uploadBarRemove {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-ink-faint);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  line-height: 1;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.uploadBarRemove:hover {
+  border-color: var(--color-sand-border);
+  color: var(--color-ink);
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.uploadBarTrack {
+  position: absolute;
+  left: 38px;
+  right: 18px;
+  bottom: 10px;
+  height: 3px;
+  background: var(--color-sand-border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+/* Hide the progress track once the upload finishes — only the green check
+   icon should remain. Failed uploads keep the track (red fill). */
+.uploadBarTrack:has(.uploadBarFillDone) {
+  display: none;
+}
+
+.uploadBarFill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--color-teal);
+  transition: width 0.35s ease-out;
+}
+
+.uploadBarFillDone {
+  background: var(--color-success, #5ab891);
+}
+
+.uploadBarFillError {
+  background: var(--color-error, #c02638);
+}
+
+.uploadPanel {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 72px);
+  max-width: 720px;
+  background: #fdf1f3;
+  border: 1.5px solid var(--color-sand-border);
+  border-bottom: none;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.06);
+  padding: 10px 14px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 240px;
+  overflow-y: auto;
+  z-index: 40;
+  animation: scaleInSoft var(--motion-base) var(--motion-ease-out) both;
+  transform-origin: bottom center;
+}
+
+.uploadPanelRow {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  row-gap: 5px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  font-size: 0.8rem;
+  animation: fadeSlideInSoft var(--motion-base) var(--motion-ease-out) both;
+  animation-delay: calc(var(--entry-index, 0) * 55ms);
+}
+
+.uploadPanelRowIcon {
+  grid-row: 1;
+  grid-column: 1;
+  font-size: 0.82rem;
+  color: var(--color-teal);
+  width: 18px;
+  text-align: center;
+  line-height: 1;
+}
+
+.uploadPanelRowIconDone {
+  color: var(--color-success, #5ab891);
+}
+
+.uploadPanelRowIconError {
+  color: var(--color-error, #c02638);
+}
+
+.uploadPanelRowName {
+  grid-row: 1;
+  grid-column: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.uploadPanelRowFilename {
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.uploadPanelRowErrorText {
+  color: var(--color-error, #c02638);
+  font-weight: 500;
+}
+
+.uploadPanelRowRemove {
+  grid-row: 1;
+  grid-column: 3;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-ink-faint);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.uploadPanelRowRemove:hover {
+  border-color: var(--color-sand-border);
+  color: var(--color-ink);
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.uploadPanelRowStatus {
+  grid-row: 1;
+  grid-column: 3;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+.uploadPanelRowStatusDone {
+  background: rgba(90, 184, 145, 0.1);
+  color: #2f7d5c;
+}
+
+.uploadPanelRowStatusError {
+  background: rgba(192, 38, 56, 0.08);
+  color: var(--color-error, #c02638);
+}
+
+.uploadPanelRowStatusUploading {
+  background: rgba(214, 51, 74, 0.07);
+  color: #d6334a;
+}
+
+.uploadPanelRowTrack {
+  grid-row: 2;
+  grid-column: 2 / 3;
+  height: 3px;
+  background: var(--color-sand-border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.uploadPanelRowTrack:has(.uploadBarFillDone) {
+  display: none;
+}
+
+/* ── Welcome screen ─────────────────────────────────────────── */
+
+.welcome {
+  flex: 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+  gap: 16px;
+  text-align: center;
+  overflow: hidden;
+}
+
+.welcome::before {
+  content: '';
+  position: absolute;
+  width: min(620px, 80vw);
+  height: min(620px, 80vw);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(252, 195, 84, 0.09) 0%, rgba(252, 195, 84, 0) 72%);
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  transform: translate(-50%, -50%);
+  animation: ambientFloat 8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.welcome > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* No seal icon above the greeting — the greeting itself is the hero,
+   so it gets a touch more scale than the standard 2xl step. */
+.welcomeTitle {
+  font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.1rem);
+  font-weight: 400;
+  color: var(--color-ink);
+  letter-spacing: -0.01em;
+}
+
+.welcomeSub {
+  font-size: var(--text-md);
+  color: var(--color-ink-muted);
+  max-width: 480px;
+  line-height: 1.6;
+}
+
+/* ── Hero ↔ bottom-input transition ──────────────────────────── */
+
+/* The spacer below the composer grows only in the welcome (empty) state,
+   floating the input up to the vertical centre. When the first message is
+   sent the .welcomeMode class drops, flex-grow tweens 1 → 0, and the input
+   glides down to the bottom while the messages fill the freed space. */
+.bottomSpacer {
+  flex: 0 1 auto;
+  flex-grow: 0;
+  min-height: 0;
+  transition: flex-grow var(--motion-slow) var(--motion-ease-out);
+}
+
+.welcomeMode .bottomSpacer {
+  flex-grow: 1;
+}
+
+/* Anchor the hero copy just above the centred composer. */
+.welcomeMode .welcome {
+  justify-content: flex-end;
+  padding-bottom: 22px;
+}
+
+/* ── Ambient hero glow (welcome state) ───────────────────────── */
+
+/* Soft light-green bloom centred behind the composer — Gemini-style hero
+   lighting tuned to the Devoteam palette. Sits behind all content and
+   fades in/out as the welcome state toggles. */
+.welcomeGlow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-slow) var(--motion-ease-out);
+  /* One smooth, round bloom centred just above the composer — a single wide
+     falloff reads as an even halo instead of the lumpy stacked ellipses it
+     replaced. Anchored on the composer rather than the headline, taller than
+     it is wide, with a long tail to 100%. */
+  /* NB: the hard straight line that used to cut across beneath the logo was
+     never gradient banding — it was .topBar's opaque white fill occluding this
+     layer (see the note on .topBar). Don't re-tune these stops chasing it. */
+  background: radial-gradient(52% 62% at 50% 62%,
+    rgba(248, 72, 94, 0.15) 0%,
+    rgba(248, 72, 94, 0.10) 26%,
+    rgba(248, 72, 94, 0.055) 48%,
+    rgba(248, 72, 94, 0.022) 68%,
+    rgba(248, 72, 94, 0.006) 85%,
+    rgba(248, 72, 94, 0) 100%);
+}
+
+.welcomeMode .welcomeGlow {
+  opacity: 1;
+  animation: welcomeGlowFloat 10s ease-in-out infinite;
+  /* Promote to its own compositor layer — keeps the animated bloom from
+     forcing full-page repaints (observed compositor stalls on Windows). */
+  will-change: transform;
+}
+
+@keyframes welcomeGlowFloat {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.05); }
+}
+
+/* The centred bloom replaces the per-hero gold ambient blob. */
+.welcomeMode .welcome::before { display: none; }
+
+/* On short viewports keep the input bottom-anchored so the hero never
+   collides with the composer. */
+@media (max-height: 640px) {
+  .welcomeMode .bottomSpacer { flex-grow: 0; }
+  .welcomeMode .welcome { justify-content: center; padding-bottom: 40px; }
+}
+
+/* ── Responsive ─────────────────────────────────────────────── */
+
+@media (max-width: 768px) {
+  .topBar { padding: 8px 16px; min-height: 88px; }
+  .welcomeMode .topBar { min-height: 128px; }
+  .topBarLogoLink { height: 52px; }
+  .topBarLogoDocked { height: 32px; inset-inline-end: 12px; }
+  .conversationTitle { max-width: calc(100% - 190px); }
+
+  .welcomeTitle { font-size: var(--text-xl); }
+  .welcome { padding: 24px 16px; }
+
+  .pageDropHint {
+    inset: 10px 12px 80px;
+    font-size: 0.82rem;
+    gap: 8px;
+  }
+}
+
+/* ── RTL ─────────────────────────────────────────────────────────
+   The welcome-state lockup self-centres with a percentage translate, and a
+   percentage translate does not mirror with direction — flip it by hand.
+
+   The DOCKED state deliberately has no RTL rule: it positions with
+   inset-inline-end + translate(0, -50%), both already direction-agnostic.
+   (The pre-rebrand rule here also pinned height:96px, which would undo the
+   logo resize — do not reinstate it.) */
+/* :not(docked) matters: this selector is (0,2,0) and would otherwise outrank
+   .topBarLogoDocked (0,1,0), re-applying the -50% centring shift to the
+   docked logo and pushing it clean off the pane's leading edge in RTL. */
+:global([dir='rtl']) .topBarLogoLink:not(.topBarLogoDocked) {
+  transform: translate(-50%, -50%);
+}

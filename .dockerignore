@@ -1,0 +1,59 @@
+# Version control
+.git/
+.gitignore
+
+# Python virtualenv
+venv/
+.venv/
+
+# Python cache
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+
+# Node modules (frontend builds inside Docker)
+node_modules/
+
+# Secrets — must never be baked into an image
+.env
+.env.local
+.oci/
+wallet/
+*.p12
+*.sso
+*.ora
+*.p8
+
+# Local data and ChromaDB remnants
+data/
+chroma_data/
+chroma_chunks/
+
+# Test and dev tooling
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+.pytest_cache/
+coverage/
+
+# Docs and one-off scripts not needed at runtime
+docs/
+scripts/
+README.md
+
+# Schema files — migrations run manually, not at container start
+schema.sql
+schema_oracle.sql
+scripts/migrations/
+
+# Pre-built frontend output — each image builds its own
+dist/
+.vite/
+
+# AI scheduler local token cache
+backend/ai_scheduler/ms_token_cache.json
+backend/ai_scheduler/memory/

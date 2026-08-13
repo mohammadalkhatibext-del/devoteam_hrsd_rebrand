@@ -1,0 +1,70 @@
+# Environment
+.env
+.env.local
+.env.production.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+coverage/
+*.log
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# OCI wallet and credentials — never commit
+wallet/
+Oracle/
+*.p12
+*.sso
+*.ora
+*.p8
+.oci/
+
+# Sample documents — local test files, do not commit
+data/sample_documents/*.pdf
+data/sample_documents/*.docx
+
+# Local only
+CLAUDE.md
+
+# AI scheduler tokens and config
+backend/ai_scheduler/ms_token_cache.json
+backend/ai_scheduler/config.py
+backend/ai_scheduler/memory/memory.json
+
+# ChromaDB (removed, kept for legacy ignores)
+chroma_chunks/*.txt
+chroma_data/
+
+# Large binary docs and Word temp files — use links or shared drive instead
+docs/*.docx
+docs/*.pdf
+docs/~$*
+
+# Playwright runtime output (artifacts + generated HTML report)
+tests/e2e/artifacts/
+tests/e2e/report/
+playwright-report/
+test-results/
+
+# Claude Code local session state
+.claude/

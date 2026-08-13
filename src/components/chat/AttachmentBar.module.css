@@ -1,0 +1,289 @@
+/* ── Attachment strip (above chat input) ──────────────────────────
+   Shared between the AI Assistant and Consultation Agent composers so an
+   attached/uploaded source always surfaces directly above the input. */
+
+.uploadBarArea {
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  margin-bottom: -20px;
+  z-index: 5;
+  animation: uploadBarEnter var(--motion-base) var(--motion-ease-out) forwards;
+}
+
+@keyframes uploadBarEnter {
+  from {
+    opacity: 0.01;
+    transform: translateY(14px);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+.uploadBar {
+  position: relative;
+  width: calc(100% - 72px);
+  max-width: 720px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 18px 24px;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  border: 1.5px solid var(--color-sand-border);
+  border-bottom: none;
+  background: #fdf1f3;
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.04);
+  font-family: inherit;
+  text-align: start;
+  cursor: default;
+  transition: transform var(--t-base), box-shadow var(--t-base), background var(--t-fast);
+}
+
+.uploadBarClickable {
+  cursor: pointer;
+}
+
+.uploadBarClickable:hover {
+  background: #fde9ec;
+  transform: translateY(-1px);
+  box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.06);
+}
+
+.uploadBarClickable:active {
+  transform: translateY(0);
+}
+
+.uploadBarOpen {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-top-color: transparent;
+  margin-top: -1px;
+  box-shadow: none;
+}
+
+.uploadBarIcon {
+  font-size: 0.82rem;
+  color: var(--color-teal);
+  flex-shrink: 0;
+  width: 18px;
+  text-align: center;
+  line-height: 1;
+}
+
+.uploadBarIconDone {
+  color: var(--color-success, #5ab891);
+}
+
+.uploadBarIconError {
+  color: var(--color-error, #c02638);
+}
+
+.uploadBarName {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.82rem;
+}
+
+.uploadBarFilename {
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.uploadBarErrorText {
+  color: var(--color-error, #c02638);
+  font-weight: 500;
+}
+
+.uploadRowClickable {
+  cursor: pointer;
+}
+
+.uploadRowClickable:hover .uploadBarFilename,
+.uploadRowClickable:hover .uploadPanelRowFilename {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.uploadBarCount {
+  font-size: 0.72rem;
+  color: var(--color-ink-faint);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.uploadBarChevron {
+  font-size: 0.66rem;
+  color: var(--color-ink-faint);
+  flex-shrink: 0;
+}
+
+.uploadBarRemove {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-ink-faint);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  line-height: 1;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.uploadBarRemove:hover {
+  border-color: var(--color-sand-border);
+  color: var(--color-ink);
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.uploadBarTrack {
+  position: absolute;
+  inset-inline-start: 38px;
+  inset-inline-end: 18px;
+  bottom: 10px;
+  height: 3px;
+  background: var(--color-sand-border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+/* Hide the progress track once the upload finishes — only the green check
+   icon should remain. Failed uploads keep the track (red fill). */
+.uploadBarTrack:has(.uploadBarFillDone) {
+  display: none;
+}
+
+.uploadBarFill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--color-teal);
+  transition: width 0.35s ease-out;
+}
+
+.uploadBarFillDone {
+  background: var(--color-success, #5ab891);
+}
+
+.uploadBarFillError {
+  background: var(--color-error, #c02638);
+}
+
+.uploadPanel {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 72px);
+  max-width: 720px;
+  background: #fdf1f3;
+  border: 1.5px solid var(--color-sand-border);
+  border-bottom: none;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.06);
+  padding: 10px 14px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 240px;
+  overflow-y: auto;
+  z-index: 40;
+  animation: scaleInSoft var(--motion-base) var(--motion-ease-out) both;
+  transform-origin: bottom center;
+}
+
+.uploadPanelRow {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  row-gap: 5px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  font-size: 0.8rem;
+  animation: fadeSlideInSoft var(--motion-base) var(--motion-ease-out) both;
+  animation-delay: calc(var(--entry-index, 0) * 55ms);
+}
+
+.uploadPanelRowIcon {
+  grid-row: 1;
+  grid-column: 1;
+  font-size: 0.82rem;
+  color: var(--color-teal);
+  width: 18px;
+  text-align: center;
+  line-height: 1;
+}
+
+.uploadPanelRowIconDone {
+  color: var(--color-success, #5ab891);
+}
+
+.uploadPanelRowIconError {
+  color: var(--color-error, #c02638);
+}
+
+.uploadPanelRowName {
+  grid-row: 1;
+  grid-column: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.uploadPanelRowFilename {
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.uploadPanelRowErrorText {
+  color: var(--color-error, #c02638);
+  font-weight: 500;
+}
+
+.uploadPanelRowRemove {
+  grid-row: 1;
+  grid-column: 3;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-ink-faint);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.uploadPanelRowRemove:hover {
+  border-color: var(--color-sand-border);
+  color: var(--color-ink);
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.uploadPanelRowTrack {
+  grid-row: 2;
+  grid-column: 2 / 3;
+  height: 3px;
+  background: var(--color-sand-border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.uploadPanelRowTrack:has(.uploadBarFillDone) {
+  display: none;
+}

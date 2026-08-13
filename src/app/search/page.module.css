@@ -1,0 +1,253 @@
+/* Recessed gutter so the white search card reads as a floating panel,
+   matching the assistant chat box. */
+.page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  background-color: var(--color-sand-deep);
+  padding: 12px;
+  overflow: hidden;
+}
+
+/* The floating rounded card — same treatment as the assistant .chatPane. */
+.card {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  background: var(--color-sand, #fff);
+  border: 1px solid var(--color-sand-border, #e2e1e1);
+  border-radius: var(--radius-lg, 20px);
+  box-shadow: var(--shadow-sm);
+  padding: 38px 28px;
+  animation: fadeIn var(--motion-base) var(--motion-ease-soft) both;
+}
+
+.panel {
+  width: min(860px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  animation: fadeSlideInSoft var(--motion-slow) var(--motion-ease-out) both;
+}
+
+/* Header row — page title on one edge, brand mark on the other.
+   space-between mirrors automatically for RTL/LTR. */
+.searchHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.brandLogoLink {
+  display: block;
+  line-height: 0;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm, 8px);
+  transition: transform var(--t-fast), opacity var(--t-fast);
+}
+
+.brandLogoLink:hover {
+  transform: translateY(-1px);
+  opacity: 0.9;
+}
+
+.brandLogo {
+  height: 44px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.title {
+  margin: 0;
+  min-width: 0;
+  font-size: clamp(1.7rem, 2.6vw, 2.2rem);
+  font-weight: 400;
+  color: var(--color-ink);
+  letter-spacing: -0.02em;
+  animation: fadeIn var(--motion-base) var(--motion-ease-soft) both;
+  animation-delay: 60ms;
+}
+
+.searchWrap {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--color-sand-border);
+  background: #ffffff;
+  padding: 14px 16px;
+  color: var(--color-teal);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--t-fast), box-shadow var(--t-fast), transform var(--t-fast);
+}
+
+.searchWrap:focus-within {
+  border-color: var(--color-teal);
+  box-shadow: var(--shadow-md), 0 0 0 3px var(--color-teal-glow);
+  transform: translateY(-1px);
+}
+
+.searchInput {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-ink);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.searchInput::placeholder {
+  color: var(--color-ink-faint);
+}
+
+.searchInput:focus,
+.searchInput:focus-visible {
+  outline: none;
+  border: none;
+  box-shadow: none;
+}
+
+.resultsMeta {
+  min-height: 22px;
+  margin-top: -2px;
+  font-size: 0.95rem;
+  color: var(--color-ink-muted);
+  font-weight: 500;
+}
+
+.recentTitle {
+  margin-top: 8px;
+  color: var(--color-ink);
+  font-size: 1.4rem;
+  font-weight: 400;
+}
+
+.resultsBox {
+  border: none;
+  background: transparent;
+  min-height: 300px;
+  padding: 0;
+}
+
+.resultsList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.resultRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 10px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  text-decoration: none;
+  transition: background var(--t-fast), border-color var(--t-fast), transform var(--t-fast);
+  animation: fadeSlideInSoft var(--motion-base) var(--motion-ease-out) both;
+  animation-delay: calc(var(--entry-index, 0) * 40ms);
+}
+
+.resultRow:hover {
+  background: var(--color-teal-tint);
+  border-color: var(--color-teal-glow);
+  transform: translateX(1px);
+}
+
+.resultIcon {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  background: var(--color-sand-deep);
+  color: var(--color-ink-faint);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+
+.resultRow:hover .resultIcon {
+  background: #ffffff;
+  color: var(--color-teal);
+}
+
+.resultTitle {
+  color: var(--color-teal);
+  font-size: 1rem;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 400;
+}
+
+.resultTitleStrong {
+  font-weight: 600;
+}
+
+.matchHighlight {
+  font-weight: 600;
+  color: var(--color-teal-dark);
+}
+
+.resultDate {
+  color: var(--color-teal);
+  font-size: 0.95rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.emptyText {
+  font-size: 1rem;
+  color: var(--color-ink-muted);
+}
+
+@media (max-width: 768px) {
+  .page {
+    padding: 8px;
+  }
+
+  .card {
+    padding: 24px 14px;
+  }
+
+  .panel {
+    gap: 14px;
+  }
+
+  .brandLogo {
+    height: 52px;
+  }
+
+  .searchWrap {
+    padding: 12px 14px;
+  }
+
+  .searchInput {
+    font-size: 1.02rem;
+  }
+
+  .resultsBox {
+    min-height: 220px;
+    padding: 0;
+  }
+
+  .resultTitle {
+    font-size: 0.95rem;
+  }
+
+  .resultDate {
+    font-size: 0.9rem;
+  }
+}

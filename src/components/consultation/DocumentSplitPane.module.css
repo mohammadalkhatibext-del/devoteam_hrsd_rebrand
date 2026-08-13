@@ -1,0 +1,163 @@
+.container {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.split {
+  display: grid !important;
+  grid-template-columns: var(--split-chat, 1fr) 6px var(--split-viewer, 1fr);
+  grid-template-rows: 1fr;
+  flex-direction: unset;
+}
+
+.chatPane {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+.split .chatPane {
+  border-right: 1px solid var(--color-sand-border, #e2e1e1);
+}
+
+.viewerPane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+  animation: splitViewerEnter 0.3s var(--motion-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+@keyframes splitViewerEnter {
+  from { opacity: 0; transform: translateX(20px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.splitter {
+  position: relative;
+  background: transparent;
+  z-index: 10;
+  /* Only the .splitterHandle child catches pointer events — the rest of the
+     column is inert. This prevents drags from starting over the iframe area,
+     where missed pointerup events could leave the cursor stuck. */
+  pointer-events: none;
+}
+
+.splitterHandle {
+  position: absolute;
+  inset-block-start: 0;
+  /* Slight horizontal bleed so the hit-zone is comfortably wide despite the
+     6px grid column. */
+  inset-inline-start: -3px;
+  inset-inline-end: -3px;
+  /* Matches the DocumentViewer toolbar height (10px padding + 30px content +
+     10px padding + 1px border ≈ 51px). 52 gives a 1px safety margin. */
+  height: 52px;
+  cursor: col-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.splitterHandle:focus-visible {
+  outline: none;
+}
+
+/* Drag overlay — hidden until .dragging is applied. While dragging, it
+   covers the entire container (chat + splitter + viewer) at a high z-index,
+   burying the PDF iframe so it can't intercept pointer events as a separate
+   browsing context. The overlay has no event handlers, so all pointermove /
+   pointerup events bubble to the window-level listeners attached on
+   pointerdown — making the cursor position irrelevant to whether the drag
+   continues. cursor: col-resize keeps the visual feedback over the iframe. */
+.dragOverlay {
+  display: none;
+}
+
+.dragging .dragOverlay {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  cursor: col-resize;
+  background: transparent;
+}
+
+.splitter::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  width: 1px;
+  background: var(--color-sand-border, #e2e1e1);
+  transition: background 0.15s, width 0.15s;
+}
+
+.splitter:has(.splitterHandle:hover)::before,
+.splitter:has(.splitterHandle:focus-visible)::before,
+.splitter:has(.splitterHandle:active)::before,
+.dragging .splitter::before {
+  background: var(--color-teal, #d6334a);
+  width: 2px;
+}
+
+.viewerLoading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex: 1;
+  color: var(--color-ink-muted, #6e6e68);
+  font-size: 0.88rem;
+  background: #f7f7f6;
+}
+
+.viewerLoadingSpinner {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 3px solid var(--color-sand-border, #e2e1e1);
+  border-top-color: var(--color-teal, #d6334a);
+  animation: splitSpin 0.8s linear infinite;
+}
+
+@keyframes splitSpin { to { transform: rotate(360deg); } }
+
+@media (max-width: 900px) {
+  .split {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
+  .splitter {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .split {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr;
+  }
+  .split .chatPane {
+    display: none;
+  }
+  .splitter {
+    display: none;
+  }
+  .viewerPane {
+    position: fixed;
+    inset: 0;
+    z-index: 500;
+  }
+}

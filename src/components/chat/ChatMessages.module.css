@@ -1,0 +1,68 @@
+/* ── Messages container ──────────────────────────────────────── */
+
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 24px 24px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  scroll-behavior: smooth;
+  min-height: 0;
+  /* Reserve the scrollbar lane so content doesn't shift 6px when the first
+     long reply makes the pane scrollable. */
+  scrollbar-gutter: stable;
+  animation: fadeIn var(--motion-base) var(--motion-ease-soft) both;
+}
+
+.messages::-webkit-scrollbar { width: 6px; }
+.messages::-webkit-scrollbar-track { background: transparent; }
+.messages::-webkit-scrollbar-thumb {
+  background: var(--color-sand-border);
+  border-radius: var(--radius-sm);
+}
+
+/* ── Typing indicator ────────────────────────────────────────── */
+
+.typingWrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  max-width: 860px;
+  margin-bottom: 20px;
+  animation: fadeSlideInSoft var(--motion-base) var(--motion-ease-out) both;
+}
+
+.typingDots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid #e2e1e1;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: var(--shadow-sm);
+}
+
+.typingDots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-teal);
+  animation: typingPulse 1.4s infinite ease-in-out both;
+  will-change: opacity;
+}
+
+.typingDots span:nth-child(1) { animation-delay: -0.32s; }
+.typingDots span:nth-child(2) { animation-delay: -0.16s; }
+
+/* Three-dot fade — each dot rides the same curve, offset by 0.16s so the
+   wave moves left → right. opacity-only so the indicator stays cheap and
+   doesn't trigger layout. */
+@keyframes typingPulse {
+  0%, 20% { opacity: 0.4; }
+  50% { opacity: 1; }
+  100% { opacity: 0.4; }
+}

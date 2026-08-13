@@ -1,0 +1,302 @@
+/* ── Chat Input ───────────────────────────────────────────────── */
+
+.inputWrap {
+  flex-shrink: 0;
+  padding: 16px 24px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  direction: inherit;
+  position: relative;
+  z-index: 10;
+  animation: fadeIn var(--motion-base) var(--motion-ease-soft) both;
+}
+
+.inputBar {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  background: #ffffff;
+  /* Borderless by request — the box-shadow defines the visual edge. */
+  border: none;
+  border-radius: var(--radius-xl);
+  padding-block: 12px;
+  padding-inline: 16px 14px;
+  width: 100%;
+  max-width: 760px;
+  box-shadow: var(--shadow-md), 0 0 0 0 var(--color-teal-glow);
+  transition: box-shadow var(--t-base), transform var(--t-fast), background var(--t-fast);
+  direction: inherit;
+}
+
+/* Focus: lift + teal halo + a faint green bloom — the composer should feel
+   like the lit surface of the page when the user is about to speak. */
+.inputBar:focus-within {
+  box-shadow:
+    var(--shadow-lg),
+    0 0 0 4px var(--color-teal-tint),
+    0 10px 36px rgba(248, 72, 94, 0.16);
+  transform: translateY(-1px);
+}
+
+/* ── Bottom row: attach button + textarea + controls ─────────── */
+
+.inputRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+
+.inputBar.loading {
+  opacity: 0.7;
+}
+
+/* When a docs bar is docked above, flatten the top corners. */
+.inputBar.flatTop {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.inputWrapFlatTop {
+  padding-top: 0;
+}
+
+/* ── Listening glow on input bar ─────────────────────────────── */
+
+.inputBar.listeningGlow {
+  box-shadow: var(--shadow-md), 0 0 0 3px var(--color-teal-glow);
+  animation: inputPulse 2s ease-in-out infinite;
+}
+
+@keyframes inputPulse {
+  0%, 100% { box-shadow: var(--shadow-md), 0 0 0 3px var(--color-teal-glow); }
+  50%      { box-shadow: var(--shadow-md), 0 0 0 6px rgba(214, 51, 74, 0.10); }
+}
+
+.textarea {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-ink);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 1rem;
+  line-height: 1.42;
+  resize: none;
+  min-height: 24px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 4px 0;
+  text-align: start;
+}
+
+/* No inner ring — the .inputBar's halo is the focus indicator for the
+   whole composer. !important guards against the global
+   :is(input,textarea,…):focus-visible rule that paints a 2px teal ring
+   on textareas elsewhere in the app. */
+.textarea:focus,
+.textarea:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.textarea::placeholder {
+  color: var(--color-ink-faint);
+  font-size: 0.95rem;
+}
+
+.iconBtn {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: transparent;
+  color: var(--color-ink-muted);
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color var(--t-fast), background var(--t-fast), transform var(--t-fast);
+  flex-shrink: 0;
+}
+
+.iconBtn:hover {
+  background: var(--color-teal-tint);
+  color: var(--color-teal);
+  transform: translateY(-1px);
+}
+
+.iconBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Leading quick-actions (e.g. "My documents") get a bit more pop on hover —
+   teal tint plus a subtle scale — to read as distinct, tappable shortcuts. */
+.extraAction:hover {
+  background: var(--color-teal-tint);
+  color: var(--color-teal);
+  transform: translateY(-1px) scale(1.08);
+}
+
+/* Hairline separator between the attach/quick-action cluster and the textarea. */
+.actionDivider {
+  width: 1px;
+  height: 22px;
+  align-self: center;
+  flex-shrink: 0;
+  margin-inline: 2px;
+  background: var(--color-sand-border);
+}
+
+/* ── Mic active state ────────────────────────────────────────── */
+
+.iconBtn.micActive {
+  width: 40px;
+  height: 40px;
+  background: var(--color-teal);
+  color: #ffffff;
+  animation: micPulse 1.8s ease-in-out infinite;
+  border-radius: var(--radius-full);
+}
+
+.iconBtn.micActive:hover {
+  background: var(--color-teal-hover);
+  color: #ffffff;
+}
+
+@keyframes micPulse {
+  0%, 100% { box-shadow: 0 0 0 0 var(--color-teal-glow); }
+  50%      { box-shadow: 0 0 0 8px transparent; }
+}
+
+/* ── Waveform bars ───────────────────────────────────────────── */
+
+.waveformBars {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 18px;
+}
+
+.waveBar {
+  display: block;
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: #ffffff;
+  transform-origin: center;
+  transform: scaleY(var(--bar-scale, 0.2));
+  animation: waveformPulse 0.6s ease-in-out infinite alternate;
+  animation-delay: var(--bar-delay, 0s);
+  transition: transform var(--t-fast);
+}
+
+@keyframes waveformPulse {
+  0%   { transform: scaleY(var(--bar-scale, 0.2)); }
+  100% { transform: scaleY(calc(var(--bar-scale, 0.2) * 1.6 + 0.1)); }
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.sendBtn {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  background: var(--color-teal);
+  color: #ffffff;
+  border: none;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--t-fast), box-shadow var(--t-fast), transform var(--t-fast);
+  flex-shrink: 0;
+  animation: fadeIn var(--motion-fast) var(--motion-ease-soft);
+}
+
+.sendBtn:hover {
+  background: var(--color-teal-hover);
+  box-shadow: 0 4px 12px var(--color-teal-glow);
+  transform: translateY(-1px) scale(1.04);
+}
+
+.sendBtn:active {
+  transform: translateY(0) scale(0.96);
+}
+
+.sendBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Stop button — replaces send while a reply streams. Square glyph in a teal
+   ring signals "halt generation"; deliberately stays enabled during loading. */
+.stopBtn {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  background: var(--color-teal);
+  color: #ffffff;
+  border: none;
+  font-size: 0.78rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--t-fast), box-shadow var(--t-fast), transform var(--t-fast);
+  flex-shrink: 0;
+  animation: fadeIn var(--motion-fast) var(--motion-ease-soft);
+}
+
+.stopBtn:hover {
+  background: var(--color-teal-hover);
+  box-shadow: 0 4px 12px var(--color-teal-glow);
+  transform: translateY(-1px) scale(1.04);
+}
+
+.stopBtn:active {
+  transform: translateY(0) scale(0.96);
+}
+
+.hint {
+  font-size: var(--text-xs);
+  color: var(--color-ink-faint);
+  text-align: center;
+}
+
+.validationMsg {
+  font-size: var(--text-xs);
+  color: var(--color-error);
+  text-align: center;
+}
+
+.hint kbd {
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  background: var(--color-sand-deep);
+  border: 1px solid var(--color-sand-border);
+  border-radius: var(--radius-sm);
+  padding: 1px 5px;
+  font-size: var(--text-xs);
+}
+
+@media (max-width: 768px) {
+  .inputWrap {
+    padding: 12px 16px 8px;
+  }
+
+  .hint {
+    display: none;
+  }
+}

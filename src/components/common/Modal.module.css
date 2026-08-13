@@ -1,0 +1,84 @@
+/*
+ * Shared modal primitives — composed into page-level module styles via
+ * CSS Modules `composes`. JSX continues to reference `styles.overlay`,
+ * `styles.modal`, etc. so call sites do not change.
+ *
+ * Consumers:
+ *   - src/app/interns/page.module.css (composes overlay, modal, modalHeader,
+ *     modalTitle, modalSub, closeBtn)
+ *   - src/app/calendar/page.module.css (same set; overrides .modal max-width)
+ *
+ * The Consultation Agent modal in src/app/consultation-agent/page.module.css
+ * is a deliberately lighter variant (plain-black overlay, text-only close,
+ * 28px padding) and is intentionally not composed from here.
+ */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(60, 60, 58, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  animation: fadeIn var(--motion-fast) var(--motion-ease-soft);
+  padding: 20px;
+}
+
+.modal {
+  background: #ffffff;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-xl);
+  padding: 32px;
+  width: 100%;
+  max-width: 540px;
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  animation: slideInModal var(--motion-base) var(--motion-ease-out);
+}
+
+.modalHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--color-sand-border);
+}
+
+.modalTitle {
+  font-size: var(--text-lg);
+  font-weight: 400;
+  color: var(--color-ink);
+  line-height: 1.3;
+}
+
+.modalSub {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  margin-top: 2px;
+}
+
+.closeBtn {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  background: var(--color-sand);
+  border: 1px solid var(--color-sand-border);
+  color: var(--color-ink-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all var(--t-fast);
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.closeBtn:hover {
+  background: var(--color-sand-deep);
+  color: var(--color-ink);
+}

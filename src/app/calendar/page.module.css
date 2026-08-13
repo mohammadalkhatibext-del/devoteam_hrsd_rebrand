@@ -1,0 +1,1750 @@
+﻿/* ── Calendar Page ──────────────────────────────────────────────────── */
+
+.page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  /* background-color (not the shorthand) so any background-image utility's
+     background-image survives the cascade regardless of injection order.
+     Recessed grey gutter, matching the shell + other pages, so the white
+     floating sidebar reads consistently against every page. */
+  background-color: var(--color-sand-deep);
+  overflow: hidden;
+  animation: fadeIn var(--motion-base) var(--motion-ease-soft) both;
+}
+
+/* ── Calendar Header ─────────────────────────────────────────────────── */
+
+/* Three-zone command bar on the transparent Linen gutter: brand lockup
+   (leading) · floating date navigator (centered) · view toggle (trailing).
+   Grid keeps the navigator optically centered regardless of side widths. */
+.calHeader {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 32px;
+  /* Transparent so the header sits flush on the page's recessed Linen gutter
+     instead of reading as a separate white bar; one hairline divides it from
+     the content below. */
+  background: transparent;
+  border-bottom: 1px solid var(--color-sand-border);
+  flex-shrink: 0;
+  animation: fadeSlideInSoft var(--motion-slow) var(--motion-ease-out) both;
+}
+
+/* ── Brand lockup (leading zone) ─────────────────────────────────────── */
+
+.brandLockup {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  animation: headerZoneIn var(--motion-slow) var(--motion-ease-out) both;
+}
+
+.brandLogo {
+  height: 28px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+
+/* The single accent rule — the diwan "line on the record" that
+   parts the brand mark from the page identity. The only accent on the bar. */
+.brandRule {
+  width: 2px;
+  height: 30px;
+  border-radius: 2px;
+  background: var(--color-gold);
+  opacity: 0.75;
+  flex-shrink: 0;
+}
+
+.brandText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Tasks view: no eyebrow line, so center the lone title against the
+   enlarged logo. */
+.brandTextCentered {
+  justify-content: center;
+}
+
+/* Tasks view: a larger brand mark for a stronger page identity. */
+.brandLogoLg {
+  height: 44px;
+}
+
+.brandEyebrow {
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-teal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brandTitle {
+  font-size: 1.05rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--color-ink);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Date navigator (center zone) ────────────────────────────────────── */
+
+/* Marble pill grouping prev · date · next into one cohesive control that
+   floats on the gutter (shadow-sm at rest, per the elevation vocabulary). */
+.dateNav {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  background: #ffffff;
+  border: 1px solid var(--color-sand-border);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-sm);
+  animation: fadeIn var(--motion-base) var(--motion-ease-soft) both;
+  animation-delay: 70ms;
+}
+
+/* Keep the navigator's button order consistent regardless of page direction
+  so the 'previous' button remains on the left and 'next' on the right. */
+.dateNav { direction: ltr; }
+
+/* When the document is RTL, ensure the central title text still renders
+  in RTL so the Arabic date reads naturally. */
+
+.dateNavBtn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+  color: var(--color-ink-muted);
+  font-size: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast);
+}
+
+.dateNavBtn:hover {
+  background: var(--color-teal-tint);
+  color: var(--color-teal);
+}
+
+.dateNavBtn:active {
+  transform: scale(0.9);
+}
+
+/* Ensure calendar nav chevrons are not flipped by global RTL mirroring. */
+
+.calTitle {
+  font-size: var(--text-md);
+  font-weight: 500;
+  color: var(--color-ink);
+  letter-spacing: 0.01em;
+  text-align: center;
+  min-width: 168px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+@keyframes headerZoneIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.rightControls {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: headerZoneIn var(--motion-slow) var(--motion-ease-out) both;
+  animation-delay: 40ms;
+}
+
+/* Tasks page only: swap the two header ends — logo trailing, view toggle
+   leading. Every zone is pinned to row 1 with an explicit column so none
+   falls back to auto-placement (which, with descending columns, bumps each
+   item onto its own row). Desktop only — mobile keeps the base reflow.
+   Placement keys off the grid track + justify-self, so it mirrors correctly
+   per language (logo right in EN / left in AR). */
+@media (min-width: 769px) {
+  .calHeaderTasks .brandLockup   { grid-column: 3; grid-row: 1; justify-self: end; }
+  .calHeaderTasks .dateNav       { grid-column: 2; grid-row: 1; }
+  .calHeaderTasks .rightControls { grid-column: 1; grid-row: 1; justify-self: start; }
+}
+
+/* ── View toggle ─────────────────────────────────────────────────────── */
+
+.viewToggle {
+  display: flex;
+  /* White pill on the now-transparent (grey) header so the segmented control
+     keeps its container definition. */
+  background: #ffffff;
+  border: 1px solid var(--color-sand-border);
+  border-radius: var(--radius-full);
+  padding: 3px;
+  gap: 2px;
+}
+
+.viewBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast);
+  white-space: nowrap;
+}
+
+.viewBtn:hover:not(.viewBtnActive) {
+  color: var(--color-ink);
+  background: var(--color-teal-tint);
+  transform: translateY(-1px);
+}
+
+.viewBtn:active:not(.viewBtnActive) {
+  transform: translateY(0);
+}
+
+.viewBtnActive {
+  background: var(--color-teal);
+  color: #ffffff;
+  font-weight: 400;
+  box-shadow: var(--shadow-sm);
+}
+
+/* ── View area ─────────────────────────────────────────────────────────── */
+
+.viewArea {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  padding: 24px 32px;
+  animation: fadeIn var(--motion-base) var(--motion-ease-soft) both;
+}
+
+/* Initial-load indicator. Three slow-pulsing dots — quieter than a spinner
+   and disappears the moment the first events render, so the user never sees
+   a flash for cached data. */
+.tasksLoadingShell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 80px 0;
+  min-height: 200px;
+}
+
+.tasksLoadingDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-teal);
+  opacity: 0.35;
+  animation: tasksLoadingPulse 1.2s var(--motion-ease-out, cubic-bezier(0.2, 0.8, 0.2, 1)) infinite;
+}
+
+.tasksLoadingDot:nth-child(2) { animation-delay: 0.18s; }
+.tasksLoadingDot:nth-child(3) { animation-delay: 0.36s; }
+
+@keyframes tasksLoadingPulse {
+  0%, 80%, 100% { opacity: 0.35; transform: scale(1); }
+  40%           { opacity: 1;    transform: scale(1.4); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tasksLoadingDot { animation: none; opacity: 0.55; }
+}
+
+/* ── Modals shared base ──────────────────────────────────────────────
+   .overlay / .modal / .modalHeader / .modalTitle / .closeBtn primitives
+   compose from src/components/common/Modal.module.css. Calendar overrides
+   .modal max-width to 520px (slightly narrower than Agents' 540). */
+
+.overlay {
+  composes: overlay from '../../components/common/Modal.module.css';
+  overscroll-behavior: contain;
+}
+
+.modal {
+  composes: modal from '../../components/common/Modal.module.css';
+  max-width: 520px;
+}
+
+.modalHeader {
+  composes: modalHeader from '../../components/common/Modal.module.css';
+}
+
+.modalTitle {
+  composes: modalTitle from '../../components/common/Modal.module.css';
+}
+
+.closeBtn {
+  composes: closeBtn from '../../components/common/Modal.module.css';
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.badge.meeting  { background: var(--color-teal-tint); color: var(--color-teal-dark); }
+.badge.milestone { background: var(--color-gold-light); color: #8a5a00; }
+
+.infoRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+}
+
+.infoRow i {
+  color: var(--color-teal);
+  margin-top: 2px;
+  width: 14px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.attendeeList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.attendeePill {
+  background: var(--color-sand);
+  border: 1px solid var(--color-sand-border);
+  border-radius: var(--radius-full);
+  padding: 3px 10px;
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+}
+
+.detailsText {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  line-height: 1.7;
+  background: var(--color-sand);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  border: 1px solid var(--color-sand-border);
+}
+
+.modalActionsRow {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.modalDeleteBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(192, 38, 56, 0.35);
+  color: var(--color-error);
+  background: rgba(192, 38, 56, 0.08);
+  cursor: pointer;
+  transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+}
+
+.modalDeleteBtn:hover {
+  background: rgba(192, 38, 56, 0.16);
+  border-color: rgba(192, 38, 56, 0.55);
+}
+
+.addEventBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-teal-glow);
+  background: #ffffff;
+  color: var(--color-teal);
+  font-size: var(--text-xs);
+  cursor: pointer;
+  transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+}
+
+.addEventBtn:hover {
+  border-color: var(--color-teal);
+  background: var(--color-teal-tint);
+}
+
+/* ── Today view ──────────────────────────────────────────────────────── */
+
+.todayOutlookShell {
+  display: flex;
+  justify-content: center;
+}
+
+.todayCard {
+  width: min(960px, 100%);
+  background: #ffffff;
+  border: 1px solid var(--color-sand-border);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  box-shadow: var(--shadow-sm);
+}
+
+.todayCardTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.todayCardTitle {
+  font-size: var(--text-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-ink-faint);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.todayCardTitle i { color: var(--color-ink-muted); }
+
+.countPill {
+  font-size: var(--text-xs);
+  background: var(--color-teal-tint);
+  color: var(--color-teal);
+  padding: 2px 8px;
+  border-radius: 99px;
+}
+
+.todayEvents {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+/* ── Agenda task card ─────────────────────────────────────────────────
+   Structure:
+   .todayEvent
+     .todayEventTop    (checkbox · title · delete)
+     .todayEventLabels (time pill · priority badge · location)
+──────────────────────────────────────────────────────────────────────── */
+
+.todayEvent {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 13px 12px 13px 16px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  /* ✦ unified green-tinted background, no left accent line */
+  background: #fdf1f3;
+  border: 1px solid var(--color-sand-border);
+  box-shadow: 0 1px 2px rgba(60, 60, 58, 0.04);
+  transition: box-shadow var(--t-fast), border-color var(--t-fast), transform var(--t-fast);
+  overflow: hidden;
+  animation: fadeSlideInSoft var(--motion-base) var(--motion-ease-out) both;
+}
+
+/* No ::before accent line — removed */
+
+.todayEvent:hover {
+  border-color: rgba(214, 51, 74, 0.22);
+  box-shadow: 0 3px 10px rgba(60, 60, 58, 0.08);
+  transform: translateY(-1px);
+}
+
+.todayEvent:active {
+  transform: translateY(0);
+}
+
+/* Top row: checkbox · title · delete button */
+.todayEventTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Task name — first, big, bold */
+.todayEventTitle {
+  flex: 1;
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--color-ink);
+  line-height: 1.35;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Labels row: time + priority + location */
+.todayEventLabels {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-inline-start: 30px; /* aligns past checkbox */
+}
+
+/* Time range pill */
+.todayEventTime {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--color-teal);
+  background: var(--color-teal-tint);
+  padding: 2px 8px;
+  border-radius: 99px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Location label */
+.todayEventLocation {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+
+.todayEventLocation i {
+  font-size: 0.6rem;
+  color: var(--color-ink-faint);
+}
+
+/* Legacy — keep for BoardView / WeekView references */
+.todayEventMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: var(--color-ink-muted);
+  padding-inline-start: 30px;
+}
+.todayEventMeta i { font-size: 0.6rem; color: var(--color-ink-faint); }
+
+.agendaTimeBlock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+/* Delete / action button inside card */
+.eventActionBtn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--color-ink-faint);
+  cursor: pointer;
+  transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+}
+
+.eventActionBtn:hover {
+  color: var(--color-error);
+  background: rgba(192, 38, 56, 0.1);
+}
+
+.noEvents {
+  font-size: var(--text-sm);
+  color: var(--color-ink-faint);
+  text-align: center;
+  padding: 20px;
+}
+
+/* Done / strikethrough state */
+.todayEventDone { opacity: 0.5; }
+.todayEventDone .todayEventTitle {
+  text-decoration: line-through;
+  color: var(--color-ink-faint);
+}
+
+/* ── Week view ─────────────────────────────────────────────────────────── */
+
+.weekGrid {
+  display: grid;
+  /* Seven equal columns that always fit the available width. minmax(0, 1fr)
+     lets the columns shrink below their content size, which is required
+     for grid items to honour the container width — without the 0 floor,
+     the cells fall back to their intrinsic min-content and overflow. */
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.weekDay {
+  background: #ffffff;
+  border: 1px solid var(--color-sand-border);
+  border-radius: var(--radius-md);
+  padding: 10px 8px;
+  min-height: 210px;
+  /* min-width: 0 cascades from minmax(0, 1fr) and lets the cell's flex
+     children (event titles) ellipsize instead of forcing the cell wider. */
+  min-width: 0;
+  cursor: pointer;
+  transition: border-color var(--t-fast);
+}
+
+.weekDay:hover { border-color: var(--color-teal); }
+
+.weekDay.today { border-color: var(--color-teal); background: var(--color-teal-tint); }
+
+.weekDayHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.weekDayName {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-ink-faint);
+  margin-bottom: 4px;
+}
+
+.weekDayNum {
+  font-size: var(--text-lg);
+  color: var(--color-ink);
+  margin-bottom: 8px;
+}
+
+.weekDay.today .weekDayNum {
+  color: var(--color-teal);
+  font-weight: 600;
+}
+
+.weekAddBtn {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-sand-border);
+  background: #ffffff;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast);
+}
+
+.weekAddBtn:hover {
+  border-color: var(--color-teal);
+  color: var(--color-teal);
+  background: var(--color-teal-tint);
+}
+
+.weekEvents {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.weekEvent {
+  font-size: var(--text-xs);
+  padding: 7px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  /* Stop long titles from pushing the day cell wider than its grid track. */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: break-word;
+  transition: transform var(--t-fast);
+}
+
+.weekEvent.meeting  { background: var(--color-teal-tint); color: var(--color-teal-dark); }
+.weekEvent.milestone { background: var(--color-gold-light); color: #8a5a00; }
+.weekEvent.statusDone { background: rgba(252, 195, 84, 0.22); color: #8a5a00; border-left: 3px solid var(--color-gold); }
+.weekEvent:hover { transform: translateX(2px); }
+
+.weekEventTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.weekEventTime {
+  font-weight: 600;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.weekDeleteBtn {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--color-ink-faint);
+  cursor: pointer;
+  transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast);
+  font-size: 0.6rem;
+}
+
+.weekDeleteBtn:hover {
+  color: var(--color-error);
+  background: rgba(192, 38, 56, 0.12);
+}
+
+/* ── Month view ─────────────────────────────────────────────────────── */
+
+.monthGrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.monthDayName {
+  text-align: center;
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-ink-faint);
+  padding: 8px 0;
+}
+
+.monthDay {
+  background: #ffffff;
+  border: 1px solid var(--color-sand-border);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+  min-height: 90px;
+  cursor: pointer;
+  transition: border-color var(--t-fast);
+}
+
+.monthDay:hover { border-color: var(--color-teal); }
+.monthDay.today { border-color: var(--color-teal); background: var(--color-teal-tint); }
+
+.monthDay.otherMonth {
+  background: var(--color-sand);
+  opacity: 0.5;
+}
+
+.monthDayNum {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  margin-bottom: 4px;
+}
+
+.monthDay.today .monthDayNum {
+  color: var(--color-teal);
+  font-weight: 600;
+}
+
+.monthEvents {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+/* Month events are readable chips, not anonymous bars: truncated title +
+   a priority-coloured leading edge. Hover lifts the chip slightly. */
+.monthEvent {
+  width: 100%;
+  display: block;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  border-inline-start: 3px solid var(--color-gold);
+  background: rgba(252, 195, 84, 0.12);
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--color-ink-soft);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: transform var(--t-fast), box-shadow var(--t-fast), background var(--t-fast);
+}
+
+.monthEvent:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+  background: #ffffff;
+}
+
+.monthEventTitle {
+  display: inline;
+}
+
+.monthMore {
+  font-size: 10px;
+  color: var(--color-ink-faint);
+  padding-inline-start: 6px;
+}
+
+.monthEvent.meeting   { border-inline-start-color: var(--color-teal); background: rgba(214, 51, 74, 0.08); }
+.monthEvent.milestone { border-inline-start-color: var(--color-gold); background: rgba(252, 195, 84, 0.12); }
+.monthEvent.statusDone { opacity: 0.55; text-decoration: line-through; }
+
+/* Priority-coloured edges in Month view so users can scan urgency at a
+   glance. Darker strokes than the old fills — they must read at 3px. */
+.monthEventPriorityHigh   { border-inline-start-color: #c02638; background: rgba(192, 38, 56, 0.10); }
+.monthEventPriorityMedium { border-inline-start-color: #8a5a00; background: rgba(252, 195, 84, 0.12); }
+.monthEventPriorityLow    { border-inline-start-color: #2f7d5c; background: rgba(90, 184, 145, 0.12); }
+
+/* ── Meetings list modal ─────────────────────────────────────────────── */
+
+.meetingsList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.meetingItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--color-sand);
+  border: 1px solid var(--color-sand-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast);
+}
+
+.meetingItem:hover {
+  border-color: var(--color-teal);
+  background: var(--color-teal-tint);
+}
+
+.meetingDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.meetingDot.meeting  { background: var(--color-teal); }
+.meetingDot.milestone { background: var(--color-gold); }
+
+.meetingInfo { flex: 1; min-width: 0; }
+
+.meetingTitle {
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  margin-bottom: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meetingMeta {
+  font-size: var(--text-xs);
+  color: var(--color-ink-faint);
+}
+
+.listDeleteBtn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: rgba(255, 255, 255, 0.75);
+  color: var(--color-ink-faint);
+  cursor: pointer;
+  transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast);
+  flex-shrink: 0;
+}
+
+.listDeleteBtn:hover {
+  color: var(--color-error);
+  background: rgba(192, 38, 56, 0.12);
+}
+
+/* ── Event create modal ──────────────────────────────────────────────── */
+
+.eventForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.eventField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.eventLabel {
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink-faint);
+}
+
+.eventInput,
+.eventTextarea {
+  border: 1px solid var(--color-sand-border);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  background: #ffffff;
+}
+
+.eventTextarea {
+  resize: vertical;
+  min-height: 92px;
+}
+
+.eventInput:focus,
+.eventTextarea:focus {
+  outline: none;
+  border-color: var(--color-teal);
+  box-shadow: 0 0 0 3px var(--color-teal-glow);
+}
+
+.eventTimeGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.eventFormActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.modalGhostBtn,
+.modalPrimaryBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--radius-full);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast);
+  padding: 9px 15px;
+}
+
+.modalGhostBtn {
+  background: #ffffff;
+  border: 1px solid var(--color-sand-border);
+  color: var(--color-ink-muted);
+}
+
+.modalGhostBtn:hover {
+  border-color: var(--color-ink-faint);
+  background: var(--color-sand);
+}
+
+.modalPrimaryBtn {
+  background: var(--color-header-bg);
+  border: none;
+  color: #ffffff;
+}
+
+.modalPrimaryBtn:hover:not(:disabled) {
+  background: var(--color-teal-dark);
+}
+
+.modalPrimaryBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ── Calendar chat bubble ───────────────────────────────────────────── */
+
+.chatDock {
+  position: absolute;
+  right: 24px;
+  bottom: 22px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.chatDock > * {
+  pointer-events: auto;
+}
+
+.chatFab {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: none;
+  background: linear-gradient(140deg, var(--color-header-bg), var(--color-teal));
+  color: #ffffff;
+  box-shadow: 0 12px 24px rgba(214, 51, 74, 0.35);
+  cursor: pointer;
+  font-size: 1.1rem;
+  transition: transform var(--t-fast), box-shadow var(--t-fast);
+}
+
+.chatFab:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 14px 28px rgba(214, 51, 74, 0.42);
+}
+
+.chatFab:active {
+  transform: translateY(0) scale(1);
+}
+
+/* Gentle breathing glow so the assistant FAB reads as "alive" — slow on
+   purpose (8s) so it invites rather than nags. */
+.chatFab:not(.chatFabOpen) {
+  animation: fabBreath 8s ease-in-out infinite;
+}
+
+@keyframes fabBreath {
+  0%, 78%, 100% { box-shadow: 0 12px 24px rgba(214, 51, 74, 0.35), 0 0 0 0 rgba(248, 72, 94, 0.35); }
+  88%           { box-shadow: 0 12px 24px rgba(214, 51, 74, 0.35), 0 0 0 12px rgba(248, 72, 94, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chatFab:not(.chatFabOpen) { animation: none; }
+}
+
+/* Chat ↔ close icon morph (cross-fade + rotate). The icons are fixed-size
+   (1em, set globally in icons.css), so centering them can't rely on
+   inset:0 stretching to the parent box — that over-constrains the abspos
+   box and pins it to the top-left corner instead. Centering the flex
+   container's auto-inset children instead. */
+.fabIconSwap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.fabIconSwap i {
+  position: absolute;
+  transition: opacity var(--t-base), transform var(--t-base);
+}
+
+.fabIconChat  { opacity: 1; transform: rotate(0deg) scale(1); }
+.fabIconClose { opacity: 0; transform: rotate(-90deg) scale(0.6); }
+
+.chatFabOpen .fabIconChat  { opacity: 0; transform: rotate(90deg) scale(0.6); }
+.chatFabOpen .fabIconClose { opacity: 1; transform: rotate(0deg) scale(1); }
+
+/* ── Illustrated empty state ─────────────────────────────────────── */
+
+.emptyStateBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  /* Centre the empty state in a deliberate block so it doesn't float at the
+     top of the card with a large dead band beneath it. */
+  min-height: 300px;
+  gap: 4px;
+  padding: 26px 16px 30px;
+  text-align: center;
+  animation: fadeSlideInSoft var(--motion-slow) var(--motion-ease-out) both;
+}
+
+.emptyArt {
+  width: 116px;
+  height: auto;
+  margin-bottom: 6px;
+}
+
+.emptyTitle {
+  font-size: var(--text-md);
+  color: var(--color-ink-soft);
+  font-weight: 600;
+}
+
+.emptyStateBox .noEvents {
+  padding: 0 0 10px;
+}
+
+.emptyCta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 20px;
+  border: 1.5px solid var(--color-teal);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-teal);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: var(--text-sm);
+  transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast), box-shadow var(--t-fast);
+}
+
+.emptyCta:hover {
+  background: var(--color-teal);
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.emptyCta:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.chatBubblePanel {
+  width: min(390px, calc(100vw - 36px));
+  height: min(520px, calc(100vh - 190px));
+  background: #ffffff;
+  border: 1px solid var(--color-sand-border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 22px 40px rgba(60, 60, 58, 0.22);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.chatBubbleHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-sand-border);
+  background: linear-gradient(180deg, rgba(214, 51, 74, 0.09), rgba(214, 51, 74, 0.03));
+}
+
+.chatBubbleTitleWrap {
+  min-width: 0;
+}
+
+.chatBubbleTitle {
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  margin: 0;
+}
+
+.chatBubbleSubtitle {
+  font-size: 0.72rem;
+  color: var(--color-ink-faint);
+  margin: 2px 0 0;
+}
+
+.chatBubbleClose {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--color-sand-border);
+  background: #ffffff;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+}
+
+.chatBubbleMessages {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.chatBubbleInput {
+  border-top: 1px solid var(--color-sand-border);
+  background: #fefefe;
+}
+
+/* ── RTL ──────────────────────────────────────────────────────────────── */
+
+/* ── Responsive ──────────────────────────────────────────────────────── */
+
+@media (max-width: 1024px) {
+  .viewArea { padding: 16px; }
+  .chatDock {
+    right: 14px;
+    bottom: 14px;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Reflow the three zones: brand + toggle share the top row, the date
+     navigator spans full width beneath them. */
+  .calHeader {
+    grid-template-columns: 1fr auto;
+    row-gap: 12px;
+    padding: 12px 16px;
+  }
+  .brandLockup { grid-column: 1; }
+  .rightControls { grid-column: 2; }
+  .dateNav {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    justify-content: space-between;
+  }
+  .brandEyebrow { display: none; }
+  .calTitle { font-size: var(--text-base); min-width: 0; flex: 1; }
+  .viewBtn span { display: none; }
+  .viewArea { padding: 12px; }
+  /* Below 768px seven equal columns get too cramped — let the grid scroll
+     horizontally so each day still has a readable minimum width. The
+     scroll container is wrapped to push the scrollbar to the page bottom
+     instead of floating under the first row of day cells. */
+  .weekGrid {
+    grid-template-columns: repeat(7, minmax(140px, 1fr));
+    overflow-x: auto;
+    /* Reserve room for the scrollbar so the last row of events isn't
+       partially hidden under it. */
+    padding-bottom: 10px;
+    /* Modern browsers — bigger, darker scrollbar. */
+    scrollbar-width: auto;
+    scrollbar-color: rgba(214, 51, 74, 0.55) rgba(214, 51, 74, 0.08);
+  }
+  .weekGrid::-webkit-scrollbar { height: 12px; }
+  .weekGrid::-webkit-scrollbar-track {
+    background: rgba(214, 51, 74, 0.08);
+    border-radius: var(--radius-sm);
+  }
+  .weekGrid::-webkit-scrollbar-thumb {
+    background: rgba(214, 51, 74, 0.55);
+    border-radius: var(--radius-sm);
+    border: 2px solid rgba(214, 51, 74, 0.08);
+  }
+  .weekGrid::-webkit-scrollbar-thumb:hover {
+    background: rgba(214, 51, 74, 0.8);
+  }
+  .monthGrid { overflow-x: auto; }
+  .todayCard {
+    padding: 16px;
+  }
+  .eventTimeGrid {
+    grid-template-columns: 1fr;
+  }
+  .chatBubblePanel {
+    height: min(470px, calc(100vh - 160px));
+  }
+}
+
+
+/* ── Task-specific styles (Tasks page) ─────────────────────────────────── */
+/* ── Priority indicators ────────────────────────────────────────────── */
+.priorityDot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.priorityHigh { background: var(--color-error); }
+.priorityMedium { background: var(--color-gold); }
+.priorityLow { background: var(--color-ink-faint); }
+
+.priorityBadge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: var(--radius-full);
+  font-size: 0.66rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.priorityBadge.priorityHigh   { background: rgba(192, 38, 56, 0.14);   color: #c02638; box-shadow: inset 0 0 0 1px rgba(192, 38, 56, 0.32); }
+.priorityBadge.priorityMedium { background: var(--color-gold-light);   color: #8a5a00; box-shadow: inset 0 0 0 1px rgba(252, 195, 84, 0.40); }
+.priorityBadge.priorityLow    { background: rgba(125, 125, 119, 0.14); color: var(--color-ink-soft); box-shadow: inset 0 0 0 1px rgba(125, 125, 119, 0.35); }
+
+/* ── To-do section ─────────────────────────────────────────────────── */
+.todoSection { margin-bottom: 20px; }
+.agendaSection {}
+
+.sectionLabel {
+  display: flex; align-items: center; gap: 8px;
+  font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--color-ink-faint); margin-bottom: 10px; padding-bottom: 8px;
+  border-bottom: 1px solid var(--color-sand-border);
+}
+.sectionLabel i { color: var(--color-ink-muted); font-size: 0.7rem; }
+.sectionCount {
+  font-size: 0.65rem; background: var(--color-teal-tint); color: var(--color-teal);
+  padding: 1px 6px; border-radius: 99px; margin-inline-start: auto;
+}
+
+.todoList { display: flex; flex-direction: column; gap: 8px; }
+
+/* ── Todo card: matches timed agenda card style ─────────────────────── */
+.todoItem {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 16px 16px 16px 18px; border-radius: 12px;
+  background: #fdf1f3; cursor: pointer;
+  transition: box-shadow 160ms var(--motion-ease-out), border-color 160ms var(--motion-ease-out), transform 160ms var(--motion-ease-out);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  box-shadow: 0 1px 2px rgba(60, 60, 58, 0.03);
+}
+.todoItem:hover {
+  border-color: rgba(214, 51, 74, 0.24);
+  box-shadow: 0 4px 14px rgba(60, 60, 58, 0.08);
+  transform: translateY(-1px);
+}
+
+.todoItem:active {
+  transform: translateY(0);
+}
+.todoDone { opacity: 0.55; }
+
+.todoCheckbox {
+  width: 22px; height: 22px; border-radius: var(--radius-sm); flex-shrink: 0; margin-top: 1px;
+  border: 1.5px solid var(--color-sand-border); background: #fff;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast);
+  font-size: 0.7rem; color: transparent;
+}
+.todoCheckbox:hover { border-color: var(--color-teal); }
+.todoChecked { background: var(--color-teal); border-color: var(--color-teal); color: #fff; }
+
+.todoContent { flex: 1; min-width: 0; }
+.todoTitleRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.todoTitle { font-size: var(--text-base); font-weight: 600; color: var(--color-ink); letter-spacing: -0.005em; line-height: 1.35; }
+.todoTitleDone { text-decoration: line-through; color: var(--color-ink-faint); font-weight: 500; }
+.todoDesc { font-size: var(--text-sm); color: var(--color-ink-muted); margin-top: 4px; line-height: 1.5; }
+.confirmInline { display: flex; gap: 4px; flex-shrink: 0; }
+
+/* ── Priority selector (create modal) ───────────────────────────────── */
+.prioritySelector { display: flex; gap: 6px; }
+.priorityOption {
+  display: flex; align-items: center; gap: 6px;
+  padding: 7px 14px; border-radius: var(--radius-full);
+  border: 1px solid var(--color-sand-border); background: #fff;
+  font-size: var(--text-xs); color: var(--color-ink-muted);
+  cursor: pointer; transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+}
+.priorityOption:hover { border-color: var(--color-ink-faint); }
+.priorityOptionActive { border-color: var(--color-teal); background: var(--color-teal-tint); color: var(--color-teal-dark); font-weight: 500; }
+
+/* ── Time picker ─────────────────────────────────────────────────────── */
+.timePicker { position: relative; }
+.timePickerTrigger {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  background: #f4f4f3;
+  cursor: pointer;
+  transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast);
+}
+.timePickerTrigger:hover { border-color: rgba(214, 51, 74, 0.35); background: #efeeee; }
+.timePickerTrigger > i:first-child { color: var(--color-teal); font-size: 0.8rem; }
+.timePickerTrigger > i:last-child { color: var(--color-ink-faint); font-size: 0.7rem; margin-inline-start: auto; }
+.timePickerValue { flex: 1; text-align: start; letter-spacing: 0.02em; }
+
+.timePickerPanel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0; right: 0;
+  z-index: 60;
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 12px;
+  box-shadow: 0 16px 32px rgba(60, 60, 58, 0.12);
+  padding: 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  animation: fadeIn var(--motion-fast) var(--motion-ease-soft);
+}
+.timeColumn { display: flex; flex-direction: column; min-width: 0; }
+.timeColumnLabel {
+  text-align: center;
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-ink-faint);
+  padding: 4px 0 6px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  margin-bottom: 4px;
+  min-height: 22px;
+}
+.timeColumnList {
+  display: flex; flex-direction: column; gap: 2px;
+  max-height: 176px; overflow-y: auto;
+  padding-inline-end: 2px;
+  scrollbar-width: thin;
+}
+.timeColumnList::-webkit-scrollbar { width: 5px; }
+.timeColumnList::-webkit-scrollbar-thumb { background: var(--color-sand-border); border-radius: var(--radius-sm); }
+
+.timeOption {
+  border: none; background: transparent;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast);
+  text-align: center;
+}
+.timeOption:hover { background: #f4f4f3; color: var(--color-ink); }
+.timeOptionActive,
+.timeOptionActive:hover {
+  background: rgba(214, 51, 74, 0.12);
+  color: #d6334a;
+  border: 1px solid rgba(214, 51, 74, 0.25);
+  font-weight: 500;
+}
+.timeColumnPeriod .timeColumnList { gap: 6px; padding-top: 4px; }
+.timePeriodOption { padding: 10px 8px; font-weight: 500; letter-spacing: 0.06em; }
+
+/* ── Time toggle ─────────────────────────────────────────────────────── */
+.timeToggleRow { display: flex; align-items: center; }
+.toggleLabel {
+  display: flex; align-items: center; gap: 10px; cursor: pointer;
+  font-size: var(--text-sm); color: var(--color-ink-muted);
+}
+.toggleCheckbox { position: absolute; opacity: 0; width: 0; height: 0; }
+.toggleSwitch {
+  position: relative; width: 38px; height: 20px; border-radius: var(--radius-sm);
+  background: var(--color-sand-border); transition: background var(--t-fast); flex-shrink: 0;
+}
+.toggleSwitch::after {
+  content: ''; position: absolute; top: 2px; left: 2px;
+  width: 16px; height: 16px; border-radius: 50%; background: #fff;
+  transition: transform var(--t-fast); box-shadow: var(--shadow-sm);
+}
+.toggleCheckbox:checked + .toggleSwitch { background: var(--color-teal); }
+.toggleCheckbox:checked + .toggleSwitch::after { transform: translateX(18px); }
+
+/* ── Board view ─────────────────────────────────────────────────────── */
+
+/* Filter toolbar — sits inline above the two-column grid. Clean text-only
+   pills (no surrounding card, no icons) so the focus stays on the board
+   itself; the active pill animates in with a soft scale + colour wash. */
+.boardFilterBar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 4px;
+  margin-bottom: 18px;
+  animation: boardFilterIn var(--motion-base) var(--motion-ease-out) both;
+}
+
+.boardFilterBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 22px;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: var(--radius-full);
+  font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  position: relative;
+  /* All-property transition with the slow easing curve gives the pill a
+     spring-like feel when it activates / deactivates. */
+  transition:
+    background var(--t-base) var(--motion-ease-out),
+    color var(--t-base) var(--motion-ease-out),
+    border-color var(--t-base) var(--motion-ease-out),
+    transform var(--t-fast) var(--motion-ease-out),
+    box-shadow var(--t-base) var(--motion-ease-out);
+}
+
+.boardFilterBtn:hover:not(.boardFilterBtnActive) {
+  background: rgba(214, 51, 74, 0.08);
+  color: var(--color-teal-dark);
+  transform: translateY(-1px);
+}
+
+.boardFilterBtn:active:not(.boardFilterBtnActive) {
+  transform: translateY(0);
+}
+
+/* Active state — solid teal fill, subtle lift, and a "pop" keyframe so the
+   user gets visible feedback on every click. */
+.boardFilterBtnActive {
+  background: var(--color-teal);
+  color: #ffffff;
+  font-weight: 500;
+  border-color: var(--color-teal);
+  box-shadow: 0 6px 16px rgba(214, 51, 74, 0.22);
+  animation: boardFilterPop var(--motion-base) var(--motion-ease-out);
+}
+
+.boardFilterBtnActive:hover {
+  background: var(--color-teal-dark, #bd2c41);
+  border-color: var(--color-teal-dark, #bd2c41);
+}
+
+@keyframes boardFilterIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes boardFilterPop {
+  0%   { transform: scale(1); }
+  50%  { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+.boardGrid {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;
+  min-height: 400px;
+}
+.boardColumn {
+  background: var(--color-sand-deep); border-radius: var(--radius-lg);
+  display: flex; flex-direction: column; min-height: 300px;
+  border: 1px solid var(--color-sand-border);
+}
+.boardColumnHeader {
+  display: flex; align-items: center; gap: 8px;
+  padding: 14px 16px; border-bottom: 1px solid var(--color-sand-border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.boardCol_todo { background: rgba(125, 125, 119, 0.06); }
+.boardCol_done { background: rgba(90, 184, 145, 0.08); }
+
+.boardColumnIcon { font-size: 0.75rem; }
+.boardCol_todo .boardColumnIcon { color: var(--color-ink-faint); }
+.boardCol_done .boardColumnIcon { color: var(--color-success); }
+
+.boardColumnLabel {
+  font-size: var(--text-sm); font-weight: 500; color: var(--color-ink); flex: 1;
+}
+.boardColumnCount {
+  font-size: 0.65rem; padding: 2px 8px; border-radius: 99px;
+  background: rgba(0,0,0,0.06); color: var(--color-ink-muted);
+}
+.boardColumnBody { flex: 1; padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+.boardEmpty { text-align: center; color: var(--color-ink-faint); font-size: var(--text-xs); padding: 24px 8px; }
+
+.boardCard {
+  background: #fff; border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 12px; padding: 14px 14px 12px; cursor: grab;
+  transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast);
+  animation: fadeSlideInSoft var(--motion-base) var(--motion-ease-out) both;
+  box-shadow: 0 1px 2px rgba(60, 60, 58, 0.03);
+}
+.boardCard:hover {
+  box-shadow: 0 6px 18px rgba(60, 60, 58, 0.10);
+  transform: translateY(-2px);
+  border-color: rgba(214, 51, 74, 0.18);
+}
+.boardCard:active { cursor: grabbing; }
+.boardCardDragBefore { border-top: 2px solid var(--color-teal-glow); }
+.boardCardDragAfter  { border-bottom: 2px solid var(--color-teal-glow); }
+
+.boardCardTop { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.boardCardPriority { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; color: var(--color-ink-faint); }
+
+/* Legacy class — kept so any older callers still compile, but the time
+   label now lives in .boardCardMeta next to the location. */
+.boardCardTime {
+  margin-inline-start: auto; font-size: 0.6rem; color: var(--color-teal);
+  display: flex; align-items: center; font-weight: 500;
+}
+
+/* Per-card action button (delete + confirm pair) — matches the trash
+   button on TaskTodayView. Anchored to the trailing edge of the top row. */
+.boardCardActionBtn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--color-ink-faint);
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.62rem;
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+
+.boardCardActionBtn:hover {
+  color: var(--color-error);
+  background: rgba(192, 38, 56, 0.1);
+}
+
+.boardCardConfirmRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+
+.boardCardConfirmRow .boardCardActionBtn {
+  margin-inline-start: 0;
+}
+
+.boardCardTitle { font-size: var(--text-base); font-weight: 600; color: var(--color-ink); margin-bottom: 5px; line-height: 1.4; letter-spacing: -0.005em; }
+.boardCardDesc { font-size: var(--text-sm); color: var(--color-ink-muted); line-height: 1.5; margin-bottom: 8px; }
+
+/* Bottom meta row — time + location sit together as separate pills so the
+   card has a single info strip instead of split top/bottom labels. */
+.boardCardMeta {
+  font-size: var(--text-xs);
+  color: var(--color-ink-faint);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.boardCardMeta i { font-size: 0.66rem; }
+
+.boardCardTimePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: var(--color-teal-tint);
+  color: var(--color-teal);
+  font-weight: 700;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+}
+
+.boardCardTimePill i {
+  font-size: 0.6rem;
+}
+
+.boardCardLocation {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.boardCardLocation i {
+  color: var(--color-ink-faint);
+  font-size: 0.66rem;
+  flex-shrink: 0;
+}
+
+/* ── RTL ─────────────────────────────────────────────────────────────── */
+
+/* ── Responsive ──────────────────────────────────────────────────────── */
+@media (max-width: 1024px) {
+  .viewArea { padding: 16px; }
+  .chatDock { right: 14px; bottom: 14px; }
+  .boardGrid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 768px) {
+  /* Reflow the three zones: brand + toggle share the top row, the date
+     navigator spans full width beneath them. */
+  .calHeader {
+    grid-template-columns: 1fr auto;
+    row-gap: 12px;
+    padding: 12px 16px;
+  }
+  .brandLockup { grid-column: 1; }
+  .rightControls { grid-column: 2; }
+  .dateNav {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    justify-content: space-between;
+  }
+  .brandEyebrow { display: none; }
+  .calTitle { font-size: var(--text-base); min-width: 0; flex: 1; }
+  .viewBtn span { display: none; }
+  .viewArea { padding: 12px; }
+  /* Below 768px seven equal columns get too cramped — let the grid scroll
+     horizontally so each day still has a readable minimum width. */
+  .weekGrid {
+    grid-template-columns: repeat(7, minmax(140px, 1fr));
+    overflow-x: auto;
+    padding-bottom: 10px;
+    scrollbar-width: auto;
+    scrollbar-color: rgba(214, 51, 74, 0.55) rgba(214, 51, 74, 0.08);
+  }
+  .weekGrid::-webkit-scrollbar { height: 12px; }
+  .weekGrid::-webkit-scrollbar-track {
+    background: rgba(214, 51, 74, 0.08);
+    border-radius: var(--radius-sm);
+  }
+  .weekGrid::-webkit-scrollbar-thumb {
+    background: rgba(214, 51, 74, 0.55);
+    border-radius: var(--radius-sm);
+    border: 2px solid rgba(214, 51, 74, 0.08);
+  }
+  .weekGrid::-webkit-scrollbar-thumb:hover {
+    background: rgba(214, 51, 74, 0.8);
+  }
+  .monthGrid { overflow-x: auto; }
+  .todayCard { padding: 16px; }
+  .eventTimeGrid { grid-template-columns: 1fr; }
+  .chatBubblePanel { height: min(470px, calc(100vh - 160px)); }
+  .prioritySelector { flex-wrap: wrap; }
+}
+/* ── RTL ─────────────────────────────────────────────────────── */
+/* The date navigator is pinned to direction:ltr so prev/next keep their
+   physical sides; the title inside it still needs to read RTL. */
+:global([dir='rtl']) .calTitle { direction: rtl; }
+/* …and its chevrons must not be flipped a second time by that override. */
+:global([dir='rtl']) .dateNavBtn i { transform: none !important; }
+
+/* The dock is positioned physically (it floats over the page), so it does
+   not mirror on its own. */
+:global([dir="rtl"]) .chatDock { right: auto; left: 24px; }
+
+:global([dir="rtl"]) .todoItem:hover { transform: translateX(-2px) translateY(0); }
+:global([dir="rtl"]) .toggleSwitch::after { left: auto; right: 2px; }
+:global([dir="rtl"]) .toggleCheckbox:checked + .toggleSwitch::after { transform: translateX(-18px); }
+
+@media (max-width: 768px) {
+  :global([dir="rtl"]) .chatDock { right: auto; left: 14px; }
+}
