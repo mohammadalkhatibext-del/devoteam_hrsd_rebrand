@@ -84,6 +84,20 @@ jobs:
           docker compose build
           docker compose push
 
+      # The VM's copy of docker-compose.yml used to be edited by hand, which is
+      # how it drifted from the repo's (the TAG guard lived only on the VM).
+      # Shipping it every deploy makes this repo the single source of truth.
+      # .env is NOT copied — it holds live credentials and stays VM-only.
+      - name: Sync docker-compose.yml to the VM
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ env.VM_HOST }}
+          username: ${{ env.VM_USER }}
+          key: ${{ secrets.VM_SSH_PRIVATE_KEY }}
+          source: docker-compose.yml
+          target: ${{ env.DEPLOY_DIR }}
+          overwrite: true
+
       - name: Deploy to demo VM
         uses: appleboy/ssh-action@v1.2.0
         with:

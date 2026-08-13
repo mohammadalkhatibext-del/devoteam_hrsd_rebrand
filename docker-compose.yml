@@ -1,5 +1,11 @@
 # Devoteam AI Executive Office — multi-container stack
 #
+# Image names are devoteam-*, NOT hrsd-*. The hrsd-* packages under this same
+# GHCR namespace belong to the other deployment (144.24.221.58) and are owned
+# by its repo, so this repo's GITHUB_TOKEN cannot write to them — pushing there
+# fails with `denied: permission_denied: write_package`. Separate package names
+# also mean a mistagged push can no longer touch that project's images.
+#
 # Local build:   docker compose build
 # Local run:     docker compose up
 # Push to OCIR:  docker compose push
@@ -15,7 +21,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.frontend
-    image: ${REGISTRY:-ghcr.io/mohammadalkhatibext-del}/hrsd-frontend:${TAG:?TAG must be set explicitly (use rebrand)}
+    image: ${REGISTRY:-ghcr.io/mohammadalkhatibext-del}/devoteam-frontend:${TAG:?TAG must be set explicitly (use rebrand)}
     ports:
       - "80:80"
     depends_on:
@@ -26,7 +32,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.backend
-    image: ${REGISTRY:-ghcr.io/mohammadalkhatibext-del}/hrsd-backend:${TAG:?TAG must be set explicitly (use rebrand)}
+    image: ${REGISTRY:-ghcr.io/mohammadalkhatibext-del}/devoteam-backend:${TAG:?TAG must be set explicitly (use rebrand)}
     ports:
       - "8000:8000"
     env_file:
@@ -45,7 +51,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.chunker
-    image: ${REGISTRY:-ghcr.io/mohammadalkhatibext-del}/hrsd-chunker:${TAG:?TAG must be set explicitly (use rebrand)}
+    image: ${REGISTRY:-ghcr.io/mohammadalkhatibext-del}/devoteam-chunker:${TAG:?TAG must be set explicitly (use rebrand)}
     env_file:
       - .env
     volumes:
@@ -60,7 +66,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.trainer
-    image: ${REGISTRY:-ghcr.io/mohammadalkhatibext-del}/hrsd-trainer:${TAG:?TAG must be set explicitly (use rebrand)}
+    image: ${REGISTRY:-ghcr.io/mohammadalkhatibext-del}/devoteam-trainer:${TAG:?TAG must be set explicitly (use rebrand)}
     env_file:
       - .env
     volumes:

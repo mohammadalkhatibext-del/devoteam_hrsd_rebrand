@@ -134,7 +134,7 @@ Windows builds `amd64`; the VM is x86 — architectures match, no `--platform` f
 
 ```bash
 R=ghcr.io/mohammadalkhatibext-del
-docker save $R/hrsd-frontend:rebrand $R/hrsd-backend:rebrand $R/hrsd-chunker:rebrand $R/hrsd-trainer:rebrand \
+docker save $R/devoteam-frontend:rebrand $R/devoteam-backend:rebrand $R/devoteam-chunker:rebrand $R/devoteam-trainer:rebrand \
  | gzip -1 \
  | ssh -i "C:/Users/ThinkPad/.ssh/hrsd_vm.key" ubuntu@79.72.13.12 "gunzip | docker load"
 ```
@@ -207,7 +207,14 @@ Should print the password with **no surrounding quotes** and `$$` intact.
 
 ---
 
-## 6. The TAG guard — why compose was modified
+## 6. The TAG guard and image naming — why compose was modified
+
+> **Image names are `devoteam-*`, not `hrsd-*` (changed 2026-08-13).** The `hrsd-*` packages in
+> this GHCR namespace are owned by the other deployment's repo, so this repo's `GITHUB_TOKEN`
+> cannot push to them — CI fails with `denied: permission_denied: write_package`. Separate
+> package names also mean a mistagged push can no longer reach that project's images at all.
+> The VM's `docker-compose.yml` is now overwritten from the repo on every deploy, so do not
+> hand-edit it there.
 
 The VM's `docker-compose.yml` differs from the repo's by one deliberate change, applied to all 4 services:
 
