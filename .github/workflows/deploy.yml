@@ -42,12 +42,9 @@ jobs:
       # minutes into a build.
       - name: Preflight — required secrets present
         run: |
-          missing=""
-          [ -z "${{ secrets.VM_SSH_PRIVATE_KEY }}" ] && missing="$missing VM_SSH_PRIVATE_KEY"
-          [ -z "${{ secrets.GHCR_TOKEN }}" ]        && missing="$missing GHCR_TOKEN"
-          if [ -n "$missing" ]; then
-            echo "::error::Missing repository secret(s):$missing"
-            echo "Add them under Settings → Secrets and variables → Actions."
+          if [ -z "${{ secrets.VM_SSH_PRIVATE_KEY }}" ]; then
+            echo "::error::Missing repository secret: VM_SSH_PRIVATE_KEY"
+            echo "Add it under Settings → Secrets and variables → Actions."
             exit 1
           fi
           echo "All required secrets present."
@@ -87,8 +84,12 @@ jobs:
           script_stop: true
           script: |
             set -e
-            echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io \
-              -u mohammadalkhatibext-del --password-stdin
+            # The job's built-in GITHUB_TOKEN, not a stored PAT. It is scoped to
+            # this repo's packages and expires when the job ends, so no
+            # long-lived registry credential is ever parked on the VM. This
+            # works whether the packages are public or private.
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io \
+              -u ${{ github.actor }} --password-stdin
             cd ${{ env.DEPLOY_DIR }}
             docker compose pull
             # `up -d` recreates only the containers whose image changed.
@@ -97,6 +98,8 @@ jobs:
             docker compose up -d
             docker image prune -f
             docker compose ps
+            # Don't leave the registry credential in ~/.docker/config.json.
+            docker logout ghcr.io
 
       # Smoke test from outside the VM. These are the exact paths that were
       # broken before 2026-08-13: /tasks-manager/ had no nginx proxy block and
