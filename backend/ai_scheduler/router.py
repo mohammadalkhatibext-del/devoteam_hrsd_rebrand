@@ -1035,7 +1035,7 @@ def _english_weekday_date_mismatch_reply(text: str) -> str | None:
 
 
 def llm_node(state: AgentState):
-    print("🤖 AI is thinking...")
+    print("  [Agent] AI is thinking...")
     latest_human = next((m for m in reversed(state["messages"]) if getattr(m, "type", "") == "human"), None)
     mismatch_reply = _english_weekday_date_mismatch_reply(getattr(latest_human, "content", ""))
     if mismatch_reply:
@@ -1047,7 +1047,7 @@ def llm_node(state: AgentState):
 
 def tool_node(state: AgentState):
     
-    print("🛠️ Executing tool...")
+    print("  [Agent] Executing tool...")
     msg = state["messages"][-1].content
     try:
         parsed = _extract_tool_json(msg)

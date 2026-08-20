@@ -3,6 +3,7 @@ import styles from '@/app/agents/page.module.css'
 import { uploadAgentDocument, listAgentDocuments, updateAgent, deleteAgentDocument } from '@/services/api'
 import { useLanguage } from '@/context/LanguageContext'
 import { splitSupportedDocumentFiles } from '@/utils/documentFiles'
+import { parseBackendDate } from '@/utils/backendDates'
 import ErrorToast from '@/components/common/ErrorToast'
 import { useErrorToast } from '@/hooks/useErrorToast'
 
@@ -36,6 +37,24 @@ export default function EditAgentModal({ agent, onClose, onUpdated }) {
       .catch(() => setDocs([]))
       .finally(() => setDocsLoading(false))
   }, [agentId])
+
+  // US-06 asks for the creation date to be visible. The record has carried
+  // created_at all along; nothing rendered it, and the list endpoint did not
+  // even project it (BUG-A05).
+  const createdLabel = (() => {
+    if (!agent.created_at) return ''
+    // created_at is a naive UTC string; `new Date()` would read it as local and
+    // land on the wrong calendar day either side of midnight. parseBackendDate
+    // never returns an Invalid Date, so there is no NaN branch to guard.
+    const d = parseBackendDate(agent.created_at)
+    try {
+      return new Intl.DateTimeFormat(strings.calLocale || 'en-GB', {
+        year: 'numeric', month: 'long', day: 'numeric',
+      }).format(d)
+    } catch {
+      return d.toISOString().slice(0, 10)
+    }
+  })()
 
   const isDirty =
     name !== (agent.name ?? '') ||
@@ -203,6 +222,12 @@ export default function EditAgentModal({ agent, onClose, onUpdated }) {
             <div>
               <h2 className={styles.modalTitle}>{strings.editPrefix ?? 'Edit'} — {agent.name}</h2>
               <p className={styles.modalSub}>{strings.editAgentSub ?? 'Update agent details and knowledge documents'}</p>
+              {createdLabel && (
+                <p className={styles.modalSub} style={{ marginTop: 4 }}>
+                  <i className="fas fa-calendar-day" style={{ marginInlineEnd: 6, fontSize: '0.85em' }} aria-hidden="true" />
+                  {strings.agentCreatedOn ?? 'Created'} <time dateTime={String(agent.created_at)}>{createdLabel}</time>
+                </p>
+              )}
             </div>
             <button className={styles.closeBtn} onClick={onClose} aria-label={strings.close ?? 'Close'} title={strings.close ?? 'Close'}>
               <i className="fas fa-xmark" aria-hidden="true" />

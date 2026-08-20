@@ -99,9 +99,12 @@
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  font-size: 0.98rem;
+  /* Was 0.98rem (15.68px) — an em-derived fraction off the --text-* scale — in
+     #2a2a28, which is --dv-surface-2, a dark-SURFACE token being used as text
+     colour (BUG-U06). */
+  font-size: var(--text-base);
   font-weight: 600;
-  color: #2a2a28;
+  color: var(--color-ink);
   /* Leave room on both sides for the docked logo so the centered title can
      never run underneath it. */
   max-width: min(680px, calc(100% - 280px));
@@ -328,6 +331,23 @@
   font-size: 0.66rem;
   color: var(--color-ink-faint);
   flex-shrink: 0;
+}
+
+/* Keyboard/AT handle for the expand toggle. Visually it is just the chevron —
+   the padding only exists so the focus ring has something to draw around. */
+.uploadBarChevronBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 4px;
+  border: none;
+  border-radius: var(--radius-sm, 6px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  flex-shrink: 0;
+  cursor: pointer;
 }
 
 .uploadBarRemove {

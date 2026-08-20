@@ -1,5 +1,7 @@
 <!DOCTYPE html>
-<html lang="en">
+<!-- lang/dir are the pre-hydration default; the inline script below
+     corrects them from storage before the bundle runs. -->
+<html lang="en" dir="ltr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -13,6 +15,26 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Stamp dir/lang before the bundle parses. LanguageContext sets these in a
+         useEffect, which runs after the first commit, so an Arabic user could
+         still get one frame of LTR layout (BUG-U12). This runs synchronously in
+         <head>-equivalent order, ahead of any React render, and the context's
+         effect then keeps it in sync for in-session switches.
+         The key must match STORAGE_KEY in src/context/LanguageContext.jsx. -->
+    <script>
+      (function () {
+        try {
+          var lang = localStorage.getItem('dvt_language') === 'ar' ? 'ar' : 'en'
+          var dir = lang === 'ar' ? 'rtl' : 'ltr'
+          document.documentElement.setAttribute('lang', lang)
+          document.documentElement.setAttribute('dir', dir)
+          document.body.setAttribute('dir', dir)
+        } catch (e) {
+          /* storage unavailable (private mode, sandboxed iframe) — keep the
+             en/ltr defaults already on <html>. */
+        }
+      })()
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

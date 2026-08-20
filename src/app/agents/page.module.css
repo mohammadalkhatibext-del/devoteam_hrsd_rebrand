@@ -145,12 +145,13 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 20px;
-  background: var(--color-teal);
-  color: #ffffff;
+  padding: var(--btn-padding-y) var(--btn-padding-x);
+  background: var(--btn-fill);
+  color: var(--btn-ink);
   font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
-  font-size: var(--text-sm);
-  border-radius: var(--radius-full);
+  font-size: var(--btn-font-size);
+  font-weight: var(--btn-weight);
+  border-radius: var(--btn-radius);
   border: none;
   cursor: pointer;
   transition: background var(--t-base), transform var(--t-fast), box-shadow var(--t-base);
@@ -181,6 +182,9 @@
      (e.g. when the laptop-width sidebar opens and squeezes the main column)
      instead of overflowing horizontally and clipping the trailing card. */
   grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  /* Belt and braces with .agentCard's min-width: nothing in the grid may
+     establish a floor wider than the column it sits in. */
+  min-width: 0;
   gap: 20px;
   /* Reserve room at the bottom so the last row isn't clipped by the page's
      bottom edge / scroll container — the grid is the final flex child. */
@@ -245,6 +249,12 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  /* A grid item is min-width:auto by default, so the card kept its min-content
+     width and overflowed the viewport by ~273px at 320px — taking the Edit
+     control off-screen with no page scroll to reach it (BUG-U08). min-width:0
+     lets it track the column; overflow-wrap keeps a long unbroken agent name
+     from re-establishing the same floor. */
+  min-width: 0;
   background: #ffffff;
   border: 1px solid var(--color-sand-border);
   border-radius: var(--radius-md);
@@ -336,6 +346,8 @@
   color: var(--color-ink);
   text-align: start;
   letter-spacing: -0.01em;
+  min-width: 0;
+  overflow-wrap: anywhere;
   line-height: 1.3;
   max-width: 100%;
   overflow: hidden;
@@ -461,14 +473,14 @@
   justify-content: center;
   gap: 6px;
   width: 100%;
-  padding: 10px 16px;
-  background: var(--color-teal);
-  color: #ffffff;
+  padding: var(--btn-padding-y) var(--btn-padding-x);
+  background: var(--btn-fill);
+  color: var(--btn-ink);
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: var(--btn-radius);
   font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
-  font-size: var(--text-sm);
-  font-weight: 500;
+  font-size: var(--btn-font-size);
+  font-weight: var(--btn-weight);
   cursor: pointer;
   transition: background var(--t-fast), transform var(--t-fast), box-shadow var(--t-fast);
   box-shadow: var(--shadow-sm);
@@ -908,6 +920,25 @@
   box-shadow: 0 0 0 3px rgba(192, 38, 56, 0.15) !important;
 }
 
+/* Positive counterpart to .inputError — the case asks for a visible valid state,
+   not just the absence of an error (BUG-U07). */
+.inputValid {
+  border-color: var(--color-success) !important;
+  box-shadow: 0 0 0 3px rgba(90, 184, 145, 0.18) !important;
+}
+
+.fieldHint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+.fieldHintError { color: var(--color-error); }
+.fieldHintValid { color: var(--color-success-text); }
+
 .textarea {
   padding: 10px 14px;
   border: 1.5px solid var(--color-sand-border);
@@ -993,18 +1024,19 @@
 .cancelBtn:hover { background: var(--color-sand); border-color: var(--color-ink-faint); }
 
 .saveBtn {
-  padding: 10px 24px;
-  background: var(--color-header-bg);
+  padding: var(--btn-padding-y) var(--btn-padding-x);
+  background: var(--btn-fill);
   border: none;
-  border-radius: var(--radius-full);
+  border-radius: var(--btn-radius);
   font-family: 'Montserrat', 'Tajawal', 'Helvetica Neue', Arial, sans-serif;
-  font-size: var(--text-sm);
-  color: #ffffff;
+  font-size: var(--btn-font-size);
+  font-weight: var(--btn-weight);
+  color: var(--btn-ink);
   cursor: pointer;
   transition: transform var(--t-fast), background var(--t-fast), background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast);
 }
 
-.saveBtn:hover { background: var(--color-teal-dark); box-shadow: var(--shadow-md); }
+.saveBtn:hover { background: var(--btn-fill-hover); box-shadow: var(--shadow-md); }
 .saveBtn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ── Chat modal ─────────────────────────────────────────────── */
@@ -1053,6 +1085,20 @@
 .chatUploadBarFill { height: 100%; border-radius: 2px; background: var(--color-teal); transition: width 0.35s ease-out; }
 .chatUploadBarFillDone { background: var(--color-success, #5ab891); }
 .chatUploadBarFillError { background: var(--color-error, #c02638); }
+
+/* Sits in the space the progress track gives up on success (the track hides
+   itself via :has(.chatUploadBarFillDone)), so the strip can state that the
+   file joined the agent's knowledge base without changing the bar's height or
+   breaking its seam with the composer. */
+.chatUploadKbHint {
+  position: absolute;
+  inset-inline-start: 38px; inset-inline-end: 18px; bottom: 5px;
+  display: flex; align-items: center; gap: 6px;
+  font-size: 0.68rem; line-height: 1.3;
+  color: var(--color-ink-muted);
+  pointer-events: none;
+}
+.chatUploadKbHint i { font-size: 0.92em; color: var(--color-teal); }
 
 .chatUploadPanel {
   position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);

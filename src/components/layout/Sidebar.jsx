@@ -13,8 +13,9 @@ import {
   readDeletedTombstones,
   subscribeChatHistory,
   updateChatThreadMeta,
+  seedBackendThreadMeta,
 } from '@/services/chatHistory'
-import { listChatThreads, deleteChatThreadRemote } from '@/services/api'
+import { listChatThreads, deleteChatThreadRemote, renameChatThreadRemote } from '@/services/api'
 import styles from './Sidebar.module.css'
 import sharedStyles from '@/app/agents/page.module.css'
 
@@ -96,6 +97,57 @@ function modeOfThread(agentId) {
   return 'agents'
 }
 
+// Persisted collapse state, one key per foldable section (BUG-N05).
+const CHATS_COLLAPSED_KEY = 'dvt_chats_collapsed'
+const AGENTS_COLLAPSED_KEY = 'dvt_agents_collapsed'
+
+/** Collapsed/expanded state for one sidebar section, remembered across sessions. */
+function usePersistedCollapse(storageKey) {
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem(storageKey) === '1' } catch { return false }
+  })
+
+  const toggle = useCallback(() => {
+    setCollapsed((prev) => {
+      const next = !prev
+      try { localStorage.setItem(storageKey, next ? '1' : '0') } catch { /* non-critical */ }
+      return next
+    })
+  }, [storageKey])
+
+  return [collapsed, toggle]
+}
+
+/**
+ * Section header that folds its contents away.
+ *
+ * Shared by Chats and Agents so the two headers cannot drift apart — the same
+ * chevron, the same hit area, the same aria wiring.
+ */
+function CollapsibleSectionTitle({ label, collapsed, onToggle, controls, strings, children }) {
+  return (
+    <div className={styles.sectionTitle}>
+      <button
+        type="button"
+        className={styles.sectionToggle}
+        onClick={onToggle}
+        aria-expanded={!collapsed}
+        aria-controls={controls}
+        title={collapsed
+          ? (strings.sidebarExpandSection ?? 'Expand section')
+          : (strings.sidebarCollapseSection ?? 'Collapse section')}
+      >
+        <i
+          className={`fas ${collapsed ? 'fa-chevron-right' : 'fa-chevron-down'} ${styles.sectionChevron}`}
+          aria-hidden="true"
+        />
+        <span>{label}</span>
+        {children}
+      </button>
+    </div>
+  )
+}
+
 export default function Sidebar({
   collapsed = true,
   pinned = false,
@@ -113,6 +165,17 @@ export default function Sidebar({
   const mode = modeFromPath(pathname)
   // Track which thread is currently being viewed so we can highlight it.
   const activeThreadId = new URLSearchParams(location.search).get('thread')
+  // Chats and Agents both fold away (BUG-N05), each remembering its own state.
+  const [chatsCollapsed, toggleChats] = usePersistedCollapse(CHATS_COLLAPSED_KEY)
+  const [agentsCollapsed, toggleAgentsCollapsed] = usePersistedCollapse(AGENTS_COLLAPSED_KEY)
+
+  const toggleChatsCollapsed = useCallback(() => {
+    toggleChats()
+    // Folding the section away must not leave a row menu floating with no row
+    // under it. Harmless on expand — a menu cannot be open while collapsed.
+    setOpenMenuAgentId(null)
+    setMenuAnchorTop(null)
+  }, [toggleChats])
   const [chatThreads, setChatThreads] = useState(() => readAllChatThreads())
   // Tracks thread IDs that came from the backend and are NOT stored in localStorage.
   // The subscribeChatHistory callback only reads localStorage, so without this ref
@@ -211,6 +274,26 @@ export default function Sidebar({
             .then(() => clearDeletedTombstone(chatId))
             .catch(() => {})
         }
+        // Cache the backend's title and agent for anything localStorage is
+        // missing them for, BEFORE any chat hook writes its first local record.
+        // Opening a backend-only conversation otherwise created a local record
+        // with an empty title, and the row fell back to rendering the raw first
+        // user message in place of the generated one (BUG-N04). Adds only —
+        // a local rename always wins.
+        seedBackendThreadMeta(
+          remote
+            .filter((thread) => thread?.chat_id && !tombstones.has(thread.chat_id))
+            .map((thread) => ({
+              chat_id: thread.chat_id,
+              title: thread.title || '',
+              agentId: agentIdFromBackend(thread),
+              // Both needed to build a complete record for a thread that has no
+              // local copy — see newSeededRecord (BUG-N14).
+              messageCount: thread.message_count ?? 0,
+              lastMessageAt: thread.last_message_at || '',
+            })),
+        )
+
         // Snapshot localStorage so we can tell which backend threads are not
         // stored locally. Must be read before setChatThreads so the ref update
         // is synchronous with the decision we made here.
@@ -335,7 +418,14 @@ export default function Sidebar({
             message.content.trim(),
         )
 
-        if (visible.length === 0) return null
+        // A thread with no locally cached messages is still a real conversation
+        // when it carries a title — it just has not been opened on this device.
+        // Dropping those made a cleared profile show an empty sidebar against a
+        // full backend history (BUG-N14), and made renaming a backend-only thread
+        // read as a delete (BUG-N02). Only a thread with neither messages nor a
+        // title has genuinely nothing to render.
+        const seededTitle = String(threadData?.title || '').trim()
+        if (visible.length === 0 && !seededTitle) return null
 
         const firstUserMessage = visible.find((message) => message.role === 'user')
         const editableTitle =
@@ -382,13 +472,25 @@ export default function Sidebar({
 
   // Only the active mode's slice of history is shown; switching tabs swaps
   // the list (and the quick actions) in place.
+  // /search is the one route that is not a workspace mode, and it is meant to be
+  // the place you see everything — it was rendering the empty state instead
+  // (BUG-N06). Everywhere else the list stays scoped to the active mode.
+  //
+  // Date and agent label deliberately live only on /search: in the rail they
+  // crowded a row whose job is to be scannable by title alone.
   const modeChats = useMemo(
-    () => chatHistoryItems.filter((item) => modeOfThread(String(item.agentId)) === mode),
+    () => (mode === 'search'
+      ? chatHistoryItems
+      : chatHistoryItems.filter((item) => modeOfThread(String(item.agentId)) === mode)),
     [chatHistoryItems, mode],
   )
 
-  const togglePin = (agentId, pinned) => {
-    updateChatThreadMeta(agentId, { pinned: !pinned })
+
+  const togglePin = (agentId, pinned, threadAgentId) => {
+    // threadAgentId is passed explicitly: without it the store had to invent one
+    // for a backend-only thread and used the thread id, which bucketed the row
+    // into no workspace mode and made it vanish (BUG-N02).
+    updateChatThreadMeta(agentId, { pinned: !pinned, agentId: threadAgentId })
     setEditingThreadId(null)
     setRenameDraft('')
     setOpenMenuAgentId(null)
@@ -407,7 +509,7 @@ export default function Sidebar({
     setRenameDraft('')
   }, [])
 
-  const saveRenameChat = useCallback((agentId, fallbackTitle) => {
+  const saveRenameChat = useCallback((agentId, fallbackTitle, threadAgentId) => {
     const trimmed = renameDraft.replace(/\s+/g, ' ').trim()
 
     if (!trimmed) {
@@ -416,7 +518,16 @@ export default function Sidebar({
     }
 
     if (trimmed !== String(fallbackTitle || '').trim()) {
-      updateChatThreadMeta(agentId, { title: trimmed })
+      // Local write first so the row updates instantly, then persist. Passing
+      // the agent id keeps a backend-only thread in its workspace mode (BUG-N02).
+      updateChatThreadMeta(agentId, { title: trimmed, agentId: threadAgentId })
+      // Without this the new title lived only in this browser: it was invisible
+      // on any other device and gone with site data (BUG-N01). Fire-and-forget —
+      // the local write already reflects the change, and a failure here should
+      // not block the UI.
+      renameChatThreadRemote(agentId, trimmed).catch((err) => {
+        console.error('[sidebar] failed to persist rename:', err)
+      })
     }
 
     cancelRenameChat()
@@ -461,6 +572,14 @@ export default function Sidebar({
     setOpenMenuAgentId(null)
     setMenuAnchorTop(null)
     setConfirmDeleteTarget(null)
+
+    // Deleting the conversation that is currently open used to leave ?thread=<id>
+    // in the URL and its messages on screen, so the user could keep reading — and
+    // keep replying to — a thread that no longer exists, and reloading that URL
+    // pointed at a deleted thread (BUG-N03). Reset to a fresh chat on the same
+    // page. Only when the deleted row IS the open one; deleting any other row
+    // must not disturb the conversation in view.
+    if (chatId === activeThreadId) startNewChat()
   }
 
   const startNewChat = () => {
@@ -616,7 +735,15 @@ export default function Sidebar({
 
         {!collapsed && mode === 'agents' && (
           <>
-            <div className={styles.sectionTitle}>{strings.sidebarAgentsSection}</div>
+            <CollapsibleSectionTitle
+              label={strings.sidebarAgentsSection}
+              collapsed={agentsCollapsed}
+              onToggle={toggleAgentsCollapsed}
+              controls="sidebar-agents-list"
+              strings={strings}
+            />
+
+            {!agentsCollapsed && (
             <div id="sidebar-agents-list" className={styles.subList}>
               {visibleAgents.length > 0 ? (
                 <>
@@ -639,15 +766,44 @@ export default function Sidebar({
                   )}
                 </>
               ) : (
-                <div className={styles.emptyState}>{strings.sidebarNoAgents}</div>
+                <div className={styles.emptyState}>
+                  <span>{strings.sidebarNoAgents}</span>
+                  {/* Copy alone left a new user with no route out of the empty
+                      state; the action belongs where the gap is (BUG-U13). */}
+                  <Link to="/agents" className={styles.emptyAction} onClick={closeIfMobile}>
+                    <i className="fas fa-plus" aria-hidden="true" />
+                    {strings.sidebarNoAgentsAction ?? 'Create an agent'}
+                  </Link>
+                </div>
               )}
             </div>
+            )}
           </>
         )}
 
         {!collapsed && (
           <>
-            <div className={styles.sectionTitle}>{strings.sidebarChats}</div>
+            {/* The header was a plain div with no role and no chevron, so a long
+                history could not be folded away to reach the agents list or the
+                footer controls (BUG-N05). State persists under dvt_chats_collapsed. */}
+            <CollapsibleSectionTitle
+              label={strings.sidebarChats}
+              collapsed={chatsCollapsed}
+              onToggle={toggleChatsCollapsed}
+              controls="sidebar-chat-list"
+              strings={strings}
+            >
+              {/* Only on /search, where the list is every conversation and the
+                  number therefore describes what is actually below it. On a
+                  workspace route the list is mode-scoped, so a total across all
+                  modes just contradicted the rows on screen. Counts modeChats,
+                  not the full set, so the two can never drift apart. */}
+              {mode === 'search' && (
+                <span className={styles.sectionCount}>{modeChats.length}</span>
+              )}
+            </CollapsibleSectionTitle>
+
+            {!chatsCollapsed && (
             <div id="sidebar-chat-list" className={styles.chatList}>
               {modeChats.length > 0 ? (
                 modeChats.map((item) => (
@@ -669,7 +825,7 @@ export default function Sidebar({
                         value={renameDraft}
                         maxLength={120}
                         onChange={(event) => setRenameDraft(event.target.value)}
-                        onBlur={() => saveRenameChat(item.threadId, item.editableTitle)}
+                        onBlur={() => saveRenameChat(item.threadId, item.editableTitle, item.agentId)}
                         onKeyDown={(event) => {
                           if (event.key === 'Enter') {
                             event.preventDefault()
@@ -752,6 +908,7 @@ export default function Sidebar({
                 <div className={styles.emptyState}>{strings.sidebarChatsPlaceholder}</div>
               )}
             </div>
+            )}
 
             {openMenuItem && menuAnchorTop != null && (
               <div
@@ -761,7 +918,7 @@ export default function Sidebar({
                 <button
                   type="button"
                   className={styles.chatMenuItem}
-                  onClick={() => togglePin(openMenuItem.threadId, openMenuItem.pinned)}
+                  onClick={() => togglePin(openMenuItem.threadId, openMenuItem.pinned, openMenuItem.agentId)}
                 >
                   <i className="fas fa-thumbtack" aria-hidden="true" />
                   <span>{openMenuItem.pinned ? strings.sidebarUnpin : strings.sidebarPin}</span>

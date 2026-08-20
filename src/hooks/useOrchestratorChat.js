@@ -23,6 +23,7 @@ import { localizeError } from '@/utils/errorMessages'
 import { generateThreadId, readChatThread, writeChatThread, updateChatThreadMeta } from '@/services/chatHistory'
 import { triggerTitleGeneration } from '@/services/chatTitleGenerator'
 import { encodeDocumentId } from '@/utils/documentIds'
+import { parseBackendDate } from '@/utils/backendDates'
 
 // Agent label shown in the message bubble for each routing outcome.
 // "redirect" reuses 'assistant' since the bubble is rendered by the orchestrator.
@@ -89,14 +90,29 @@ function buildWelcome(isArabic) {
 
 export function useOrchestratorChat({ threadId: initialThreadId = null } = {}) {
   const { isArabic, strings } = useLanguage()
-  const dateLocale = strings?.calLocale || (isArabic ? 'ar-SA' : 'en-GB')
+  const dateLocale = strings?.calLocale || (isArabic ? 'ar-u-ca-gregory-nu-latn' : 'en-GB')
 
   const activeThreadIdRef = useRef(initialThreadId)
   const isLoadingThreadRef = useRef(!!initialThreadId)
+  // Holds a thread id this session just minted in runTurn, waiting for the page
+  // to mirror it into the URL (?thread=<id>). That round-trip arrives back as a
+  // "new" initialThreadId and must NOT restart thread loading — it would wipe
+  // the stream in flight. Consumed on first match, so a later return to the
+  // same thread hydrates normally.
+  //
+  // This replaces a guard that compared initialThreadId against
+  // activeThreadIdRef, which is SEEDED with initialThreadId: on a direct load
+  // of /assistant?thread=<id> it matched instantly and the effect bailed before
+  // it could poll the backend. A thread whose reply landed after the user
+  // navigated away has no complete copy in localStorage, so it rendered as an
+  // empty welcome screen until an unrelated thread switch let the effect run.
+  const pendingUrlSyncRef = useRef(null)
   const chatIdRef = useRef(null)
   const idCounter = useRef(1)
   // Holds the AbortController for the in-flight stream so stop() can cancel it.
   const abortRef = useRef(null)
+  // True from the moment a turn starts until it settles — see runTurn.
+  const inFlightRef = useRef(false)
   // Sticky attachments for the active thread (filename + extracted text).
   // Seeded from localStorage when restoring, rebuilt on every sendMessage,
   // and replayed to the backend on every turn so the orchestrator never
@@ -125,9 +141,13 @@ export function useOrchestratorChat({ threadId: initialThreadId = null } = {}) {
   // load that thread and reset all session state.
   useEffect(() => {
     // The page syncs the active thread into the URL (?thread=<id>). When that
-    // round-trips back as a new initialThreadId that equals the one we already
-    // own, it's a no-op — skip so we don't wipe in-flight streaming state.
-    if (initialThreadId && initialThreadId === activeThreadIdRef.current) return
+    // round-trips back it is not a navigation — skip so we don't wipe the
+    // stream in flight. Any other id, including a direct load of this same
+    // thread, falls through to the hydration path below.
+    if (initialThreadId && initialThreadId === pendingUrlSyncRef.current) {
+      pendingUrlSyncRef.current = null
+      return
+    }
 
     isLoadingThreadRef.current = true
     activeThreadIdRef.current = initialThreadId
@@ -174,15 +194,20 @@ export function useOrchestratorChat({ threadId: initialThreadId = null } = {}) {
               role: 'file',
               fileName: parsed.filename,
               documentId: encodeDocumentId(rawId),
-              timestamp: m.created_at ? new Date(m.created_at) : new Date(),
+              timestamp: parseBackendDate(m.created_at),
             })
           }
           continue
         }
 
+        // Two shapes carry a redirect: "redirect:<target>" (the assistant
+        // declined and pointed elsewhere) and "general+redirect:<target>" (it
+        // answered and also offered a route). The backend keeps them distinct
+        // so follow-up intent inheritance only fires on the first — but both
+        // render the same CTA, so match the target in either.
         let redirectTo = null
-        if (typeof m.action_type === 'string' && m.action_type.startsWith('redirect:')) {
-          const target = m.action_type.slice('redirect:'.length)
+        if (typeof m.action_type === 'string') {
+          const target = m.action_type.split('redirect:')[1]
           if (target === 'rag' || target === 'scheduler' || target === 'tasks') redirectTo = target
         }
         out.push({
@@ -190,7 +215,7 @@ export function useOrchestratorChat({ threadId: initialThreadId = null } = {}) {
           role: m.role === 'assistant' ? 'agent' : m.role,
           agentId: 'assistant',
           content: m.content,
-          timestamp: m.created_at ? new Date(m.created_at) : new Date(),
+          timestamp: parseBackendDate(m.created_at),
           ...(redirectTo ? { redirectTo } : {}),
         })
       }
@@ -274,10 +299,20 @@ export function useOrchestratorChat({ threadId: initialThreadId = null } = {}) {
   // sendMessage (base = current thread) and regenerate (base = thread minus the
   // last reply + its user turn, which is then re-appended and re-sent).
   const runTurn = useCallback(async (trimmed, baseMessages, attachments = []) => {
+    // Synchronous re-entrancy guard. `isLoading` is React state, so it does not
+    // flip until the next render: three Send clicks (or two fast Enters) inside
+    // one tick all passed the isLoading check and opened three concurrent
+    // streams against the same thread — each one a full billed completion, and
+    // invisible in the UI because the transcript still showed one turn
+    // (BUG-U02). A ref updates immediately, so the second call returns here.
+    if (inFlightRef.current) return
     const isFirstMessage = !baseMessages.some(m => m.role === 'user')
 
     if (!activeThreadIdRef.current) {
       activeThreadIdRef.current = generateThreadId()
+      // The page mirrors this into ?thread=<id>; flag it so the round-trip
+      // doesn't look like a navigation and restart thread loading mid-stream.
+      pendingUrlSyncRef.current = activeThreadIdRef.current
       setActiveThreadId(activeThreadIdRef.current)
     }
     if (!chatIdRef.current) {
@@ -316,6 +351,7 @@ export function useOrchestratorChat({ threadId: initialThreadId = null } = {}) {
     }
 
     setMessages([...baseMessages, ...fileMsgs, userMsg, streamingMsg])
+    inFlightRef.current = true
     setIsLoading(true)
 
     // Build history from the base snapshot (turns before this user message).
@@ -407,6 +443,7 @@ export function useOrchestratorChat({ threadId: initialThreadId = null } = {}) {
             : m
         ))
 
+        inFlightRef.current = false
         setIsLoading(false)
 
         // Fire-and-forget title generation after first AI reply
@@ -432,6 +469,7 @@ export function useOrchestratorChat({ threadId: initialThreadId = null } = {}) {
               }
             : m
         ))
+        inFlightRef.current = false
         setIsLoading(false)
       },
 
@@ -453,6 +491,7 @@ export function useOrchestratorChat({ threadId: initialThreadId = null } = {}) {
   const stop = useCallback(() => {
     abortRef.current?.abort()
     abortRef.current = null
+    inFlightRef.current = false
     setIsLoading(false)
     setMessages(prev => {
       const streaming = prev.find(m => m.id === STREAMING_ID)

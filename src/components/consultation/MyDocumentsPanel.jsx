@@ -3,6 +3,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { useAuth } from '@/context/AuthContext'
 import { listMyDocuments, deleteRagDocument, getApiErrorMessage } from '@/services/api'
 import styles from './MyDocumentsPanel.module.css'
+import { isCeoRole } from '@/utils/scopes'
 
 /* -- Section + scope definitions ------------------------------------ */
 
@@ -47,7 +48,7 @@ export default function MyDocumentsPanel({
 }) {
   const { strings, isArabic } = useLanguage()
   const { user } = useAuth()
-  const isCeo = user?.role === 'minister'
+  const isCeo = isCeoRole(user?.role)
 
   const [buckets, setBuckets] = useState({ private: [], minister: [], public: [] })
   const [loading, setLoading] = useState(true)

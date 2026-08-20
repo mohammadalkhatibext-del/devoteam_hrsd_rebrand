@@ -22,7 +22,12 @@
    Grid keeps the navigator optically centered regardless of side widths. */
 .calHeader {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  /* minmax(0, …), not 1fr: a bare 1fr track has min-width:auto and refuses to
+     shrink below its content, so the brand lockup and view toggle together
+     pushed the grid wider than the header. The date navigator's "Next" button
+     ended up painted past the right edge at 1024px with no scrollbar to reach
+     it (BUG-U01). */
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 16px;
   padding: 16px 32px;
@@ -187,10 +192,34 @@
    item onto its own row). Desktop only — mobile keeps the base reflow.
    Placement keys off the grid track + justify-self, so it mirrors correctly
    per language (logo right in EN / left in AR). */
-@media (min-width: 769px) {
+@media (min-width: 1101px) {
   .calHeaderTasks .brandLockup   { grid-column: 3; grid-row: 1; justify-self: end; }
   .calHeaderTasks .dateNav       { grid-column: 2; grid-row: 1; }
   .calHeaderTasks .rightControls { grid-column: 1; grid-row: 1; justify-self: start; }
+}
+
+/* Three zones on one row stop fitting well before the 768px mobile breakpoint —
+   measured around 1070px, i.e. inside the 1024px minimum US-02 supports. Reflow
+   to two rows for the whole band so nothing is ever painted off-screen. The
+   mobile block below repeats these deliberately; it also strips the view-toggle
+   labels and scrolls the week grid, which must NOT happen at 1024px. */
+@media (max-width: 1100px) {
+  .calHeader {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 12px;
+  }
+  .calHeaderTasks .brandLockup   { grid-column: 2; grid-row: 1; justify-self: end; }
+  .calHeaderTasks .rightControls { grid-column: 1; grid-row: 1; justify-self: start; }
+  .calHeaderTasks .dateNav       { grid-column: 1 / -1; grid-row: 2; }
+  .brandLockup   { grid-column: 1; }
+  .rightControls { grid-column: 2; }
+  .dateNav {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    justify-content: space-between;
+  }
+  /* min-width: 168px on the title is what made the centre track incompressible. */
+  .calTitle { min-width: 0; flex: 1; }
 }
 
 /* ── View toggle ─────────────────────────────────────────────────────── */
@@ -1272,10 +1301,13 @@
 
 /* ── Task-specific styles (Tasks page) ─────────────────────────────────── */
 /* ── Priority indicators ────────────────────────────────────────────── */
+/* High = red, Medium = gold, Low = green (US-04). The same three values are
+   used by the Month view edge strokes below, so a task cannot read grey on a
+   card and green in Month view for the same priority. */
 .priorityDot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 .priorityHigh { background: var(--color-error); }
 .priorityMedium { background: var(--color-gold); }
-.priorityLow { background: var(--color-ink-faint); }
+.priorityLow { background: #2f7d5c; }
 
 .priorityBadge {
   display: inline-flex; align-items: center; gap: 5px;
@@ -1284,11 +1316,11 @@
 }
 .priorityBadge.priorityHigh   { background: rgba(192, 38, 56, 0.14);   color: #c02638; box-shadow: inset 0 0 0 1px rgba(192, 38, 56, 0.32); }
 .priorityBadge.priorityMedium { background: var(--color-gold-light);   color: #8a5a00; box-shadow: inset 0 0 0 1px rgba(252, 195, 84, 0.40); }
-.priorityBadge.priorityLow    { background: rgba(125, 125, 119, 0.14); color: var(--color-ink-soft); box-shadow: inset 0 0 0 1px rgba(125, 125, 119, 0.35); }
+.priorityBadge.priorityLow    { background: rgba(90, 184, 145, 0.16);  color: #2f7d5c; box-shadow: inset 0 0 0 1px rgba(47, 125, 92, 0.32); }
 
 /* ── To-do section ─────────────────────────────────────────────────── */
-.todoSection { margin-bottom: 20px; }
-.agendaSection {}
+.agendaSection { margin-bottom: 20px; }
+.todoSection {}
 
 .sectionLabel {
   display: flex; align-items: center; gap: 8px;
@@ -1336,10 +1368,13 @@
 .todoChecked { background: var(--color-teal); border-color: var(--color-teal); color: #fff; }
 
 .todoContent { flex: 1; min-width: 0; }
-.todoTitleRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.todoTitle { font-size: var(--text-base); font-weight: 600; color: var(--color-ink); letter-spacing: -0.005em; line-height: 1.35; }
+.todoTitleRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+/* overflow-wrap: anywhere is load-bearing: a title with no spaces (a pasted
+   URL, an injected payload) otherwise measures its full unbroken width, drags
+   the card box with it and scrolls the whole day list sideways. */
+.todoTitle { font-size: var(--text-base); font-weight: 600; color: var(--color-ink); letter-spacing: -0.005em; line-height: 1.35; min-width: 0; overflow-wrap: anywhere; }
 .todoTitleDone { text-decoration: line-through; color: var(--color-ink-faint); font-weight: 500; }
-.todoDesc { font-size: var(--text-sm); color: var(--color-ink-muted); margin-top: 4px; line-height: 1.5; }
+.todoDesc { font-size: var(--text-sm); color: var(--color-ink-muted); margin-top: 4px; line-height: 1.5; overflow-wrap: anywhere; }
 .confirmInline { display: flex; gap: 4px; flex-shrink: 0; }
 
 /* ── Priority selector (create modal) ───────────────────────────────── */
@@ -1621,8 +1656,8 @@
   margin-inline-start: 0;
 }
 
-.boardCardTitle { font-size: var(--text-base); font-weight: 600; color: var(--color-ink); margin-bottom: 5px; line-height: 1.4; letter-spacing: -0.005em; }
-.boardCardDesc { font-size: var(--text-sm); color: var(--color-ink-muted); line-height: 1.5; margin-bottom: 8px; }
+.boardCardTitle { font-size: var(--text-base); font-weight: 600; color: var(--color-ink); margin-bottom: 5px; line-height: 1.4; letter-spacing: -0.005em; min-width: 0; overflow-wrap: anywhere; }
+.boardCardDesc { font-size: var(--text-sm); color: var(--color-ink-muted); line-height: 1.5; margin-bottom: 8px; overflow-wrap: anywhere; }
 
 /* Bottom meta row — time + location sit together as separate pills so the
    card has a single info strip instead of split top/bottom labels. */

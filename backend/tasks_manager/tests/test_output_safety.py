@@ -35,7 +35,10 @@ def test_safe_user_text_rejects_prompt_dump_and_garbage():
 def test_safe_user_reply_returns_fallback_for_tool_artifact():
     leaked = "```json\n{\n  \"tool\": \"delete_task\",\n  \"args\": {\"task_id\": \"123\"}\n}\n```"
     reply = service._safe_user_reply(leaked, "delete my task")
-    assert "internal response format" in reply
+    # The leaked payload must not reach the user, and neither must a
+    # description of our internal formats (BUG-T12).
+    assert "delete_task" not in reply
+    assert "Please try again" in reply
 
 
 def test_safe_user_reply_keeps_clean_conversational_text():
@@ -47,4 +50,5 @@ def test_safe_user_reply_keeps_clean_conversational_text():
 def test_safe_user_reply_uses_arabic_fallback_for_arabic_input():
     leaked = "{tool: list_tasks, args: {}}"
     reply = service._safe_user_reply(leaked, "احذف المهمة")
-    assert "نص داخلي" in reply
+    assert "list_tasks" not in reply
+    assert "المحاولة مرة أخرى" in reply

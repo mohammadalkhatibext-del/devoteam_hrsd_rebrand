@@ -487,6 +487,27 @@
   font-weight: 400;
 }
 
+/* ── Match confidence on a citation card (BUG-C05) ────────────────────── */
+
+.sourceScore {
+  flex-shrink: 0;
+  margin-inline-start: 8px;
+  padding: 2px 7px;
+  border-radius: var(--radius-full, 9999px);
+  background: rgba(90, 184, 145, 0.16);
+  color: var(--color-success-text, #2f7d5c);
+  font-size: var(--text-micro, 0.75rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+/* A loose match should not read with the same authority as a strong one. */
+.sourceScoreWeak {
+  background: var(--color-gold-light, rgba(252, 195, 84, 0.18));
+  color: #8a5a00;
+}
+
 .sourceScore {
   font-size: var(--text-xs);
   background: var(--color-teal);

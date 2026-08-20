@@ -422,7 +422,7 @@ class DBTaskStore:
             params["location"] = (patch_body["location"] or "").strip() or None
 
         if not sets:
-            return {"task_id": task_id}
+            return {"task_id": task_id, "updated": False, "status": "no_changes"}
 
         sets.append("updated_at = SYSTIMESTAMP")
         set_clause = ", ".join(sets)
@@ -434,9 +434,17 @@ class DBTaskStore:
                     f"WHERE task_id = :task_id AND user_id = :user_id AND is_deleted = 0",
                     params,
                 )
+                updated_count = int(cur.rowcount or 0)
             conn.commit()
 
-        return {"task_id": task_id, **patch_body}
+        # A stale or wrong task_id matches no row. Returning the patch body
+        # regardless made every miss look like a success, which the agent then
+        # reported to the user as a completed edit — mirror delete_task and say
+        # plainly that nothing was written.
+        if updated_count == 0:
+            return {"task_id": task_id, "updated": False, "status": "not_found"}
+
+        return {"task_id": task_id, "updated": True, "updated_count": updated_count, **patch_body}
 
     def delete_task(self, task_id: str) -> dict:
         user_id = self._user_id()

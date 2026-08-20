@@ -379,9 +379,12 @@
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  font-size: 0.98rem;
+  /* Was 0.98rem (15.68px) — an em-derived fraction off the --text-* scale — in
+     #2a2a28, which is --dv-surface-2, a dark-SURFACE token being used as text
+     colour (BUG-U06). */
+  font-size: var(--text-base);
   font-weight: 600;
-  color: #2a2a28;
+  color: var(--color-ink);
   /* Leave room for the docked logo (leading) and the help-tip (trailing) so
      the centered title can never run underneath either. The logo is the
      wider obstacle, so the reservation is sized to clear it on both sides. */
@@ -692,6 +695,8 @@
 .docItem {
   display: flex;
   align-items: center;
+  /* wrap so a failed row can carry its reason on a second line (BUG-C09) */
+  flex-wrap: wrap;
   gap: 10px;
   padding: 10px 12px;
   background: var(--color-sand, #efeadc);
@@ -1826,4 +1831,14 @@
    docked logo and pushing it clean off the pane's leading edge in RTL. */
 :global([dir='rtl']) .topBarLogoLink:not(.topBarLogoDocked) {
   transform: translate(-50%, -50%);
+}
+
+
+/* Per-file failure reason, under the filename it belongs to (BUG-C09). */
+.docError {
+  flex-basis: 100%;
+  margin-inline-start: 26px;
+  color: var(--color-error, #c02638);
+  font-size: var(--text-xs, 0.75rem);
+  line-height: 1.45;
 }

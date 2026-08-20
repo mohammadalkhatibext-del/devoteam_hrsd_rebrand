@@ -117,6 +117,11 @@ export default function AgentsPage() {
     setSearchParams(next, { replace: true })
     // Explicit close — don't auto-restore on the next visit.
     try { localStorage.removeItem('dvt_last_agent_chat') } catch { /* non-critical */ }
+    // Rating a conversation inside the modal can leave a Trainer proposal
+    // pending. The cards read has_pending_proposal from the shared cache, so
+    // without this the "Trainer proposal" badge never appeared for a proposal
+    // created in the session that just ended (BUG-A03).
+    refetch()
   }
 
   // The modal does its own create + uploads (so backend errors surface at

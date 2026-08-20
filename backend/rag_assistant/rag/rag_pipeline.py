@@ -29,6 +29,9 @@ from rag_assistant.retrieval.reranker import rerank_chunks
 logger = logging.getLogger(__name__)
 
 
+from auth.scopes import is_ceo
+
+
 def _friendly_error(exc: Exception) -> str:
     raw = str(exc)
     if "status_code" in raw and "headers" in raw:
@@ -79,7 +82,7 @@ def _build_scope_clause(user_id: str | None, user_role: str) -> tuple[str, dict[
         clauses.append("(kbv.scope = 'personal' AND kbv.user_id = :user_id)")
         params["user_id"] = user_id
 
-    if user_role == "minister":
+    if is_ceo(user_role):
         clauses.append("kbv.scope = 'minister'")
 
     return " OR ".join(f"({c})" for c in clauses), params
@@ -334,6 +337,15 @@ async def _retrieve_and_prepare(
         for i, c in enumerate(deduplicated)
     )
 
+    # The prompt asks the model to name filenames explicitly, which is good for
+    # verifiability — but with no closed list to work from it also named files
+    # that were never retrieved for this turn (recalled from the conversation, or
+    # simply plausible). Those names get no citation card, so the user reads a
+    # claim they cannot check and the "N sources" count contradicts the prose
+    # (BUG-C03). Stating the permitted set removes the ambiguity.
+    retrieved_filenames = list(dict.fromkeys(c["filename"] for c in deduplicated))
+    allowed_files_block = chr(10).join(f"  - {name}" for name in retrieved_filenames)
+
     memory_block = ""
     if conversation_context:
         memory_block = (
@@ -357,11 +369,15 @@ async def _retrieve_and_prepare(
         )
 
     preamble = (
-        "أنت مساعد ذكي ومفيد متخصص في الإجابة على الأسئلة المتعلقة بوثائق وزارة الموارد البشرية والتنمية الاجتماعية. "
+        "أنت مساعد ذكي ومفيد متخصص في الإجابة على الأسئلة المتعلقة بالوثائق المقدمة. "
         "تتحدث بأسلوب طبيعي وودي كأنك زميل عمل مطلع وذكي — لست روبوتاً رسمياً. "
         "تجيب بشكل مباشر وواضح وموجز. إذا أخطأت أو صحح المستخدم معلومة، اعترف بذلك بشكل طبيعي ثم قدم الإجابة الصحيحة. "
         "إجاباتك مبنية فقط على الوثائق المقدمة — لا تستخدم معلومات خارجية أو افتراضات من خارج هذه الوثائق. "
-        "You are a smart, friendly assistant for HRSD document questions. "
+        # Deliberately names no organisation. This is the LIVE system prompt, so a
+        # stale brand here is not dead metadata — the model introduces itself with
+        # it and will answer "who are you" as the previous organisation's
+        # assistant (BUG-H16).
+        "You are a smart, friendly assistant for questions about the provided documents. "
         "Speak naturally like a knowledgeable colleague, not a formal report generator. "
         "Your answers are grounded strictly in the provided documents only."
     )
@@ -385,6 +401,10 @@ async def _retrieve_and_prepare(
 - إذا لم تجد الإجابة في الوثائق المقدمة، قل فقط: "لا أملك معلومات كافية للإجابة على هذا السؤال من المحتوى المتاح حالياً. جرّب بدء محادثة جديدة للبحث في جميع الوثائق إذا كانت هذه الميزة متاحة، أو قم برفع الوثيقة المناسبة هنا من فضلك." ولا تضف أي معلومات إضافية.
 - If the answer is not in the provided documents, say only: "I don't have enough information to answer this question from the currently available content. Try starting a new chat to search across all documents, if available, or upload the relevant document here please.." Do not add anything else.
 - If you refer to a source, name its actual filename explicitly; do not write only "the document". Prefer wording like "steps_to_file_a_lawsuite.pdf [1]" or "Regulations-for-agriculture-KSA.pdf [2]".
+- هذه هي أسماء الملفات الوحيدة المسموح بذكرها في إجابتك:
+{allowed_files_block}
+- لا تذكر أبداً اسم ملف غير موجود في هذه القائمة، حتى لو ورد في محادثة سابقة.
+- The list above is the COMPLETE set of files available for this answer. Never name any other filename, even one mentioned earlier in the conversation — if it is not in that list it was not retrieved for this question and you have no evidence from it.
 - إذا استخدمت معلومات من أكثر من وثيقة، يجب أن تظهر استشهادات [N] من كل وثيقة استخدمتها — لا تكتفِ بمرجع واحد فقط.
 - If your answer draws on more than one document, [N] citations from EACH document you used MUST appear in your answer — do not cite only one document.
 سؤال المستخدم:
@@ -596,7 +616,15 @@ async def rag_query_stream(
                 yield {"type": "token", "text": event.text}
     except Exception as exc:
         logger.error("Cohere chat_stream error: %s", exc)
-        yield {"type": "error", "message": _friendly_error(exc)}
+        # payment_required / rate_limit already carry their own guidance. Anything
+        # else that fails HERE failed while generating, which is actionable advice
+        # the user can follow ("try a simpler question") — quite different from a
+        # retrieval outage. Collapsing both into "service_error" is what made
+        # every query-side failure read identically (BUG-C07).
+        detail = _friendly_error(exc)
+        if detail == "service_error":
+            detail = "generation_failed"
+        yield {"type": "error", "message": detail}
         return
 
     citations = _filter_used_citations(full_text, prep["deduplicated"])

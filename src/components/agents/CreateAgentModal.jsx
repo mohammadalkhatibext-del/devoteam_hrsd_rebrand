@@ -29,6 +29,9 @@ import {
  * Cancelling rolls the agent back via DELETE, so the create flow stays atomic
  * from the user's point of view.
  */
+// Keep in sync with MIN_SYSTEM_PROMPT_CHARS in backend/my_agents/schemas.py.
+const MIN_INSTRUCTIONS_CHARS = 10
+
 export default function CreateAgentModal({ onSave, onClose }) {
   const { strings, isArabic } = useLanguage()
   const { message: toastMessage, showError: showToast, clearError: clearToast } = useErrorToast()
@@ -56,7 +59,14 @@ export default function CreateAgentModal({ onSave, onClose }) {
   const fileRef = useRef(null)
   const dragDepthRef = useRef(0)
 
-  const canSave = name.trim() && description.trim()
+  // US "system Instructions min 10 chars" was documented but never enforced —
+  // a one-word behaviour spec used to create a perfectly valid agent (BUG-U07).
+  // Mirrored server-side in my_agents/schemas.py so the rule holds either way.
+  const trimmedInstructions = description.trim()
+  const instructionsTooShort =
+    trimmedInstructions.length > 0 && trimmedInstructions.length < MIN_INSTRUCTIONS_CHARS
+  const instructionsValid = trimmedInstructions.length >= MIN_INSTRUCTIONS_CHARS
+  const canSave = Boolean(name.trim()) && instructionsValid
   const busy = uploading || isSaving
 
   const allUnsupportedFilesMessage = isArabic
@@ -307,13 +317,43 @@ export default function CreateAgentModal({ onSave, onClose }) {
             {strings.systemInstructions} <span style={{ color: 'var(--color-error)' }}>*</span>
           </label>
           <textarea
-            className={`${styles.textarea} ${!description.trim() ? styles.inputError : ''}`}
+            className={`${styles.textarea} ${
+              !trimmedInstructions || instructionsTooShort
+                ? styles.inputError
+                : instructionsValid ? styles.inputValid : ''
+            }`}
             placeholder={strings.instructionsPlaceholder}
             rows={5}
             value={description}
             onChange={e => setDescription(e.target.value)}
             dir={isArabic ? 'rtl' : 'ltr'}
+            aria-invalid={instructionsTooShort || undefined}
+            aria-describedby="agent-instructions-hint"
           />
+          {/* Inline, field-level feedback: what the field expects while it is
+              wrong, and a positive confirmation once it is right. */}
+          <p
+            id="agent-instructions-hint"
+            className={`${styles.fieldHint} ${
+              instructionsTooShort ? styles.fieldHintError
+                : instructionsValid ? styles.fieldHintValid : ''
+            }`}
+            role={instructionsTooShort ? 'alert' : undefined}
+          >
+            {instructionsTooShort && (
+              <>
+                <i className="fas fa-circle-exclamation" aria-hidden="true" />
+                {(strings.instructionsTooShort ?? 'System Instructions must be at least {min} characters.')
+                  .replace('{min}', MIN_INSTRUCTIONS_CHARS)}
+              </>
+            )}
+            {instructionsValid && (
+              <>
+                <i className="fas fa-circle-check" aria-hidden="true" />
+                {strings.fieldValid ?? 'Looks good'}
+              </>
+            )}
+          </p>
         </div>
 
         {/* Document upload — eager, mirrors EditAgentModal */}

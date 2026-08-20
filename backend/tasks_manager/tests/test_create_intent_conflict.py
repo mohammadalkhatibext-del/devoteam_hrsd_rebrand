@@ -49,8 +49,17 @@ def test_prompt_leak_detector_catches_preamble_dump():
 def test_prompt_leak_fallback_reply_language():
     en = service._prompt_leak_fallback_reply("delete my tasks")
     ar = service._prompt_leak_fallback_reply("احذف مهامي")
-    assert "internal response format" in en
-    assert "نص داخلي" in ar
+    assert "Please try again" in en
+    assert "المحاولة مرة أخرى" in ar
+
+
+def test_prompt_leak_fallback_reply_hides_internal_wording():
+    """BUG-T12: the fallback used to describe our own response format to the user."""
+    en = service._prompt_leak_fallback_reply("what are my tasks today?")
+    ar = service._prompt_leak_fallback_reply("ما هي مهامي اليوم؟")
+    assert "internal" not in en.lower()
+    assert "format" not in en.lower()
+    assert "نص داخلي" not in ar
 
 
 def test_list_tasks_returns_similar_matches_payload_when_not_exact(monkeypatch):

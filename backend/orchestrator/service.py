@@ -34,6 +34,7 @@ import cohere
 from db.pool import execute, fetchone
 
 from orchestrator.agents import general as _general
+from orchestrator import degeneration as _degen
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +58,16 @@ def _get_cohere_client() -> cohere.AsyncClient:
 # ── Intent classification ─────────────────────────────────────────────────────
 
 _CLASSIFIER_PROMPT = """\
-Classify this user request into exactly one category. Reply with JSON only — no prose.
+Classify the user's LATEST request into exactly one category. Reply with JSON only — no prose.
+
+Reply shape: {{"intent": "<category>", "secondary": "<category>" or null}}
+
+"secondary" is for messages that clearly ask for TWO different things — typically an
+action this chat cannot perform (tasks / scheduling / document lookup) combined with a
+question that can simply be answered. In that case:
+  - "intent"    = the part that can be answered here (usually "general")
+  - "secondary" = the action the user also asked for
+Use null for "secondary" whenever the message asks for only one thing.
 
 Categories:
 - "scheduling" : calendar, meetings, events, appointments, schedule, reschedule, book, cancel a meeting, check agenda
@@ -66,27 +76,41 @@ Categories:
 - "general"    : everything else — the default. Any work question at all: writing and drafting, research, explanations, technical and coding help, analysis, planning, advice, HR or process questions asked in general terms, and ordinary conversation. When in doubt, choose "general".
 
 Few-shot examples:
-"schedule a meeting tomorrow at 3pm"          → {{"intent": "scheduling"}}
-"ما اجتماعاتي اليوم"                          → {{"intent": "scheduling"}}
-"cancel my Tuesday meeting"                   → {{"intent": "scheduling"}}
-"احذف اجتماع الثلاثاء"                         → {{"intent": "scheduling"}}
-"add a task to review the budget"             → {{"intent": "tasks"}}
-"what are my tasks for today"                 → {{"intent": "tasks"}}
-"mark the report task as done"                → {{"intent": "tasks"}}
-"أضف مهمة لمراجعة التقرير"                      → {{"intent": "tasks"}}
-"ما هي مهامي اليوم"                            → {{"intent": "tasks"}}
-"what does the vacation policy document say"  → {{"intent": "document"}}
-"summarize the attached report"               → {{"intent": "document"}}
-"ابحث في الوثائق عن سياسة الإجازات"            → {{"intent": "document"}}
-"لخص لي الملف"                                  → {{"intent": "document"}}
-"draft a memo to the team"                    → {{"intent": "general"}}
-"why is my Terraform plan failing"            → {{"intent": "general"}}
-"explain the difference between Kafka and RabbitMQ" → {{"intent": "general"}}
-"help me prepare for a difficult client call" → {{"intent": "general"}}
-"اكتب لي بريدًا إلكترونيًا للعميل"                 → {{"intent": "general"}}
-"how much annual leave do I get"              → {{"intent": "general"}}
+"schedule a meeting tomorrow at 3pm"          → {{"intent": "scheduling", "secondary": null}}
+"ما اجتماعاتي اليوم"                          → {{"intent": "scheduling", "secondary": null}}
+"cancel my Tuesday meeting"                   → {{"intent": "scheduling", "secondary": null}}
+"احذف اجتماع الثلاثاء"                         → {{"intent": "scheduling", "secondary": null}}
+"add a task to review the budget"             → {{"intent": "tasks", "secondary": null}}
+"what are my tasks for today"                 → {{"intent": "tasks", "secondary": null}}
+"mark the report task as done"                → {{"intent": "tasks", "secondary": null}}
+"أضف مهمة لمراجعة التقرير"                      → {{"intent": "tasks", "secondary": null}}
+"ما هي مهامي اليوم"                            → {{"intent": "tasks", "secondary": null}}
+"what does the vacation policy document say"  → {{"intent": "document", "secondary": null}}
+"summarize the attached report"               → {{"intent": "document", "secondary": null}}
+"ابحث في الوثائق عن سياسة الإجازات"            → {{"intent": "document", "secondary": null}}
+"لخص لي الملف"                                  → {{"intent": "document", "secondary": null}}
+"draft a memo to the team"                    → {{"intent": "general", "secondary": null}}
+"why is my Terraform plan failing"            → {{"intent": "general", "secondary": null}}
+"explain the difference between Kafka and RabbitMQ" → {{"intent": "general", "secondary": null}}
+"help me prepare for a difficult client call" → {{"intent": "general", "secondary": null}}
+"اكتب لي بريدًا إلكترونيًا للعميل"                 → {{"intent": "general", "secondary": null}}
+"how much annual leave do I get"              → {{"intent": "general", "secondary": null}}
 
-Request: "{message}"
+Mixed requests — one answerable question plus one action:
+"Add a task to review the budget and tell me about SpaceX" → {{"intent": "general", "secondary": "tasks"}}
+"remind me to call the client, and what is a RACI matrix?" → {{"intent": "general", "secondary": "tasks"}}
+"أضف مهمة لمراجعة الميزانية وأخبرني عن الذكاء الاصطناعي"      → {{"intent": "general", "secondary": "tasks"}}
+
+Follow-ups — use the conversation above to resolve what the user means. A short reply
+that continues the previous topic inherits that topic's category:
+prior turn was about tasks, latest "Yes, add one for tomorrow at 2pm" → {{"intent": "tasks", "secondary": null}}
+prior turn was about tasks, latest "نعم أضف واحدة غدًا"              → {{"intent": "tasks", "secondary": null}}
+prior turn was about the calendar, latest "make it 4pm instead"      → {{"intent": "scheduling", "secondary": null}}
+
+Conversation so far (oldest first; may be empty):
+{history}
+{prior_context}
+Latest request: "{message}"
 JSON:"""
 
 _SCHEDULING_KEYWORDS = {
@@ -118,6 +142,14 @@ _TASK_KEYWORDS = {
 }
 
 
+_VALID_INTENTS = ("scheduling", "tasks", "document", "general")
+
+# How many prior turns the classifier sees. Enough to resolve "yes, add one for
+# tomorrow" against the turn that prompted it, short enough to stay a cheap call.
+_CLASSIFIER_HISTORY_TURNS = 6
+_CLASSIFIER_HISTORY_CHARS = 300
+
+
 def _keyword_classify(message: str) -> str:
     lower = message.lower()
     # Tasks first — "task" is a more specific signal than the broad scheduling
@@ -131,8 +163,61 @@ def _keyword_classify(message: str) -> str:
     return "general"
 
 
-async def _classify_intent(co: cohere.AsyncClient, message: str) -> str:
-    """Return 'scheduling', 'tasks', 'document', or 'general'.
+def _format_history(history: list[dict[str, str]] | None) -> str:
+    """Render the tail of the conversation for the classifier prompt."""
+    if not history:
+        return "(no previous turns)"
+    lines: list[str] = []
+    for turn in history[-_CLASSIFIER_HISTORY_TURNS:]:
+        role = str(turn.get("role") or "user").strip()
+        content = " ".join(str(turn.get("content") or "").split())
+        if not content:
+            continue
+        if len(content) > _CLASSIFIER_HISTORY_CHARS:
+            content = content[:_CLASSIFIER_HISTORY_CHARS] + "…"
+        lines.append(f"{role}: {content}")
+    return "\n".join(lines) if lines else "(no previous turns)"
+
+
+# A follow-up that leans on the previous turn is short — "yes, add one for
+# tomorrow at 2pm". Long messages carry their own intent and should not inherit.
+_FOLLOW_UP_MAX_WORDS = 12
+
+
+def _inherit_prior_intent(message: str, prior_redirect: str | None) -> str | None:
+    """Intent carried over from the previous redirect, for the keyword fallback.
+
+    The keyword table only ever sees the current message, so "Yes, add one for
+    tomorrow at 2pm" scores as "general" and the user never reaches the feature
+    they were just pointed at. When the previous assistant turn was a redirect
+    and this message is a short continuation, inherit that redirect's intent.
+    The LLM classifier gets the same context far more precisely via the prompt;
+    this only covers the path where that call failed.
+    """
+    if not prior_redirect:
+        return None
+    if len(message.split()) > _FOLLOW_UP_MAX_WORDS:
+        return None
+    return {"tasks": "tasks", "scheduler": "scheduling", "rag": "document"}.get(prior_redirect)
+
+
+async def _classify_intent(
+    co: cohere.AsyncClient,
+    message: str,
+    history: list[dict[str, str]] | None = None,
+    prior_redirect: str | None = None,
+) -> tuple[str, str | None]:
+    """Return (intent, secondary_intent).
+
+    `intent` is one of 'scheduling', 'tasks', 'document', 'general'. `secondary`
+    is a second intent present in the same message (or None) — a mixed request
+    like "add a task to review the budget and tell me about SpaceX" answers the
+    general half in chat and surfaces the task half as a redirect, instead of
+    silently dropping one of them.
+
+    `history` and `prior_redirect` give the classifier the conversation context
+    US-02 requires: a bare follow-up ("Yes, add one for tomorrow at 2pm") means
+    nothing on its own and used to fall through to the general agent.
 
     NOTE (develop_v11): The Calendar & Scheduling module is hidden for the
     client live version, so any 'scheduling' intent is downgraded to 'general'
@@ -141,31 +226,47 @@ async def _classify_intent(co: cohere.AsyncClient, message: str) -> str:
     scheduler redirect.
     """
     model  = os.environ.get("COHERE_MODEL", "command-a-03-2025")
-    prompt = _CLASSIFIER_PROMPT.format(message=message.replace('"', "'"))
+    prior_context = (
+        f"The assistant's previous reply redirected the user to: {prior_redirect}\n"
+        if prior_redirect else ""
+    )
+    prompt = _CLASSIFIER_PROMPT.format(
+        message=message.replace('"', "'"),
+        history=_format_history(history),
+        prior_context=prior_context,
+    )
     try:
         # Classification is a deterministic labelling job, not generation:
         # temperature 0 so the same message always routes the same way, and a
-        # tight token cap because the reply is a one-key JSON object.
+        # tight token cap because the reply is a two-key JSON object.
         response = await co.chat(
             message=prompt,
             model=model,
             temperature=0.0,
-            max_tokens=32,
+            max_tokens=48,
         )
         raw = response.text.strip()
         match = re.search(r'\{[^}]+\}', raw)
         if match:
             parsed = json.loads(match.group())
             intent = str(parsed.get("intent", "")).lower()
-            if intent in ("scheduling", "tasks", "document", "general"):
-                logger.debug("Classifier → %s (LLM)", intent)
-                return _disable_scheduling(intent)
+            secondary = str(parsed.get("secondary") or "").lower() or None
+            if secondary not in _VALID_INTENTS or secondary == intent:
+                secondary = None
+            if intent in _VALID_INTENTS:
+                logger.debug("Classifier → %s (secondary=%s) (LLM)", intent, secondary)
+                return _disable_scheduling(intent), _disable_secondary(secondary)
     except Exception as exc:
         logger.warning("LLM classifier failed (%s) — using keyword fallback", exc)
 
     intent = _keyword_classify(message)
+    if intent == "general":
+        inherited = _inherit_prior_intent(message, prior_redirect)
+        if inherited:
+            logger.debug("Classifier → %s (inherited from prior redirect)", inherited)
+            return _disable_scheduling(inherited), None
     logger.debug("Classifier → %s (keywords)", intent)
-    return _disable_scheduling(intent)
+    return _disable_scheduling(intent), None
 
 
 def _disable_scheduling(intent: str) -> str:
@@ -173,6 +274,46 @@ def _disable_scheduling(intent: str) -> str:
     (develop_v11) — route scheduling requests to the general in-chat agent so
     the orchestrator never emits a redirect to the hidden /calendar page."""
     return "general" if intent == "scheduling" else intent
+
+
+def _disable_secondary(secondary: str | None) -> str | None:
+    """Same hidden-module rule for the secondary intent: a scheduling side-ask
+    must not produce a redirect button to /calendar. Drop it instead of
+    downgrading — 'general' is meaningless as a secondary."""
+    return None if secondary == "scheduling" else secondary
+
+
+async def _last_redirect_target(conn: Any, chat_id: str) -> str | None:
+    """The redirect target of the most recent assistant turn, if it was a pure one.
+
+    Read from action_type rather than inferred from the reply text, so the
+    signal survives copy changes and translation.
+
+    Only a bare "redirect:<target>" counts. A mixed turn is stored under
+    _MIXED_ACTION_PREFIX ("general+redirect:<target>") and deliberately does NOT
+    match: there the assistant *answered* the user and merely offered a side
+    route, so a short follow-up ("tell me more") is continuing the answer, not
+    accepting the route. Treating it as a redirect made every follow-up to a
+    mixed request inherit the action intent and get bounced to Tasks.
+    """
+    if not chat_id:
+        return None
+    try:
+        row = await fetchone(
+            conn,
+            """
+            SELECT action_type FROM chat_history
+            WHERE chat_id = :chat_id AND role = 'assistant' AND is_deleted = 0
+            ORDER BY sequence_number DESC
+            FETCH FIRST 1 ROWS ONLY
+            """,
+            {"chat_id": chat_id},
+        )
+    except Exception:
+        logger.exception("Failed to read last redirect for chat %s", chat_id)
+        return None
+    action = str((row or {}).get("action_type") or "")
+    return action[len("redirect:"):] if action.startswith("redirect:") else None
 
 
 # ── Redirect copy ─────────────────────────────────────────────────────────────
@@ -204,6 +345,38 @@ def _redirect_text(target: str, message: str) -> str:
             "I'll redirect you to the Tasks page so you can manage them there."
         )
     return ""
+
+
+# Marks a turn that answered the user AND offered a side route. Distinct from a
+# bare "redirect:" so _last_redirect_target can tell the two apart; the prefix
+# still ends in "redirect:<target>" so the client parses the target the same way.
+# How much new text to accumulate between degeneration checks while streaming.
+_DEGEN_CHECK_EVERY_CHARS = 400
+
+# Marker consumed by localizeError() on the client, which maps it to the
+# "could not process response, please rephrase" copy in both languages.
+_DEGENERATE_REPLY_ERROR = "The reply was malformed and has been discarded."
+
+
+_MIXED_ACTION_PREFIX = "general+redirect:"
+
+
+def _mixed_action_type(side_redirect: str | None) -> str:
+    """action_type for an in-chat answer, with or without a secondary redirect."""
+    return f"{_MIXED_ACTION_PREFIX}{side_redirect}" if side_redirect else "general"
+
+
+def _secondary_redirect(secondary: str | None, attachments: list[dict]) -> str | None:
+    """Redirect target for the action half of a mixed request, or None.
+
+    Mirrors the primary-intent routing rules: a document side-ask is already
+    satisfied when files are attached to this chat, so it earns no button.
+    """
+    if secondary == "tasks":
+        return "tasks"
+    if secondary == "document" and not attachments:
+        return "rag"
+    return None
 
 
 # ── chat_history helpers ──────────────────────────────────────────────────────
@@ -318,7 +491,8 @@ async def orchestrate(
     co = _get_cohere_client()
     atts = _normalize_attachments(attachments)
 
-    intent = await _classify_intent(co, message)
+    prior_redirect = await _last_redirect_target(conn, chat_id)
+    intent, secondary = await _classify_intent(co, message, history, prior_redirect)
 
     # Persist the user turn (title only on first turn). We look specifically
     # for a prior user/assistant row so pre-existing file_card / tool rows
@@ -407,11 +581,33 @@ async def orchestrate(
             }
 
     # ── In-chat answer (general OR document with attachments) ────────────────
+    # A mixed request ("add a task … and tell me about X") is answered here for
+    # the answerable half, and the action half becomes a redirect button — the
+    # user is never told an action happened that did not happen, and never
+    # loses the route to the feature they asked for.
+    side_redirect = _secondary_redirect(secondary, atts)
     reply = await _general.run(co, message, history, attachments=atts)
+
+    # Same gate as the streaming path — see orchestrate_stream.
+    reason = _degen.rejection_reason(message, reply)
+    if reason:
+        logger.warning(
+            "Discarding %s reply for chat %s (%d chars)", reason, chat_id, len(reply)
+        )
+        return {
+            "reply": _DEGENERATE_REPLY_ERROR,
+            "agent_used": "general",
+            "chat_id": chat_id,
+            "sources": [],
+            "redirect_to": None,
+            "error": reason,
+        }
+
     try:
         await _persist_turn(
             conn, user_id=user_id, chat_id=chat_id, role="assistant",
-            content=reply, action_type="general", chat_title=None,
+            content=reply, action_type=_mixed_action_type(side_redirect),
+            chat_title=None,
         )
     except Exception:
         logger.exception("Failed to persist general reply for chat %s", chat_id)
@@ -420,7 +616,7 @@ async def orchestrate(
         "agent_used":  "general",
         "chat_id":     chat_id,
         "sources":     [],
-        "redirect_to": None,
+        "redirect_to": side_redirect,
     }
 
 
@@ -443,7 +639,8 @@ async def orchestrate_stream(
     atts = _normalize_attachments(attachments)
 
     yield _json.dumps({"status": "Classifying intent…"})
-    intent = await _classify_intent(co, message)
+    prior_redirect = await _last_redirect_target(conn, chat_id)
+    intent, secondary = await _classify_intent(co, message, history, prior_redirect)
     yield _json.dumps({"status": f"Routing: {intent}"})
 
     # Persist the user turn
@@ -502,16 +699,46 @@ async def orchestrate_stream(
         return
 
     # ── General / document-with-attachments: true Cohere token streaming ─────
+    # See the non-stream path: a mixed request answers its answerable half here
+    # and carries the action half out as a redirect button on the done frame.
+    side_redirect = _secondary_redirect(secondary, atts)
     full_reply = ""
+    # A degenerating generation is worth catching mid-flight rather than at the
+    # end: every further token is billed and makes the wall of nonsense longer.
+    # Re-checked every _DEGEN_CHECK_EVERY_CHARS, since the detector needs a
+    # reasonable sample before it can say anything.
+    next_check_at = _DEGEN_CHECK_EVERY_CHARS
+    aborted_reason = None
     async for token in _general.stream_run(co, message, history, attachments=atts):
         full_reply += token
+        if len(full_reply) >= next_check_at:
+            next_check_at = len(full_reply) + _DEGEN_CHECK_EVERY_CHARS
+            if _degen.is_degenerate(full_reply):
+                aborted_reason = "degenerate"
+                break
         yield _json.dumps({"token": token})
+
+    # The language check needs the finished reply — a correct Arabic answer can
+    # open with a quoted English term.
+    reason = aborted_reason or _degen.rejection_reason(message, full_reply)
+    if reason:
+        # Nothing is persisted: a reply the user was never meant to read must not
+        # come back when the thread is reloaded, and must not enter the history
+        # the next turn is classified against. The client swaps the streamed
+        # bubble for its standard error card, which offers Retry.
+        logger.warning(
+            "Discarding %s reply for chat %s (%d chars)", reason, chat_id, len(full_reply)
+        )
+        yield _json.dumps({"error": _DEGENERATE_REPLY_ERROR})
+        return
 
     if full_reply.strip():
         try:
             await _persist_turn(
                 conn, user_id=user_id, chat_id=chat_id, role="assistant",
-                content=full_reply, action_type="general", chat_title=None,
+                content=full_reply,
+                action_type=_mixed_action_type(side_redirect),
+                chat_title=None,
             )
         except Exception:
             logger.exception("Failed to persist general reply for chat %s (stream)", chat_id)
@@ -523,5 +750,5 @@ async def orchestrate_stream(
         "agent_used": "general",
         "chat_id": chat_id,
         "sources": [],
-        "redirect_to": None,
+        "redirect_to": side_redirect,
     })

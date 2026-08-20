@@ -1,5 +1,6 @@
 ﻿import { useState, useRef, useCallback, useEffect } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
+import { SUPPORTED_DOCUMENT_ACCEPT } from '@/utils/documentFiles'
 import styles from './ChatInput.module.css'
 
 export default function ChatInput({
@@ -8,6 +9,10 @@ export default function ChatInput({
   // When provided, a Stop button replaces the send button while a reply is
   // generating so the user can halt the stream. Wired to each chat hook's stop().
   onStop,
+  // Inline message shown when the user tries to send while `isLoading`. Pages
+  // pass a reason-specific string (e.g. "wait for the upload to finish");
+  // falls back to the generic "reply still generating" copy.
+  busyMessage,
   placeholder,
   hideAttach = false,
   // If provided, the paperclip calls this instead of opening a file picker.
@@ -48,18 +53,33 @@ export default function ChatInput({
   })
   const textareaRef     = useRef(null)
   const fileInputRef    = useRef(null)
+  // Composer contents at the moment dictation started; the transcript is
+  // appended to this rather than replacing the textarea.
+  const dictationBaseRef = useRef('')
   const hasText         = text.trim().length > 0
   const showMicButton   = Boolean(onMicToggle) && sttSupported
+  const busyError       = busyMessage || strings.chatInputBusyError
 
   // Auto-resize on mount so a restored draft fills the textarea correctly.
   useEffect(() => {
     if (text) autoResize()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // When transcript changes during listening, pipe it into the textarea
+  // Snapshot whatever is already typed the moment dictation starts. Declared
+  // before the transcript effect below so it always wins the race on the render
+  // where isListening flips true.
+  useEffect(() => {
+    if (isListening) dictationBaseRef.current = text
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isListening])
+
+  // When transcript changes during listening, pipe it into the textarea.
+  // The transcript is APPENDED to the pre-dictation text — overwriting it
+  // silently destroyed a half-written prompt on every mic click.
   useEffect(() => {
     if (isListening && transcript) {
-      setText(transcript)
+      const base = dictationBaseRef.current
+      setText(base ? `${base.replace(/\s+$/, '')} ${transcript}` : transcript)
       // Auto-resize the textarea for the new content
       const ta = textareaRef.current
       if (ta) {
@@ -68,6 +88,13 @@ export default function ChatInput({
       }
     }
   }, [isListening, transcript])
+
+  // Drop the "still generating" notice as soon as the reply lands, so a stale
+  // warning doesn't sit under a composer that is ready again.
+  useEffect(() => {
+    if (!isLoading) setInputError((prev) => (prev === busyError ? '' : prev))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoading])
 
   const autoResize = () => {
     const ta = textareaRef.current
@@ -97,7 +124,13 @@ export default function ChatInput({
   }
 
   const handleSend = useCallback(() => {
-    if (isLoading) return
+    // Sends are blocked while a reply streams (or a file uploads) by design —
+    // but dropping them in silence left the user staring at an unsent message
+    // with no signal. Reuse the inline validation line the empty-send case uses.
+    if (isLoading) {
+      if (text.trim()) setInputError(busyError)
+      return
+    }
     if (!text.trim()) {
       if (text.length > 0) setInputError(strings.chatInputEmptyError)
       return
@@ -113,7 +146,7 @@ export default function ChatInput({
       try { localStorage.removeItem(draftKey) } catch { /* storage unavailable */ }
     }
     if (textareaRef.current) textareaRef.current.style.height = 'auto'
-  }, [text, isLoading, onSend, draftKey, strings.chatInputEmptyError])
+  }, [text, isLoading, onSend, draftKey, strings.chatInputEmptyError, busyError])
 
   const handleMicClick = () => {
     if (onMicToggle) onMicToggle()
@@ -151,7 +184,7 @@ export default function ChatInput({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".txt,.pdf,.doc,.docx,.md"
+                  accept={SUPPORTED_DOCUMENT_ACCEPT}
                   style={{ display: 'none' }}
                 />
               )}
@@ -251,7 +284,7 @@ export default function ChatInput({
           {strings.chatInputHintSend} · {strings.chatInputHintNewline}
         </p>
       )}
-      {inputError && <p className={styles.validationMsg}>{inputError}</p>}
+      {inputError && <p className={styles.validationMsg} role="status" aria-live="polite">{inputError}</p>}
     </div>
   )
 }

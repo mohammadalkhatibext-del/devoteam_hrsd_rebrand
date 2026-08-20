@@ -8,6 +8,18 @@ from pathlib import Path
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
+# Windows consoles default to cp1252, which raises UnicodeEncodeError on any
+# print() carrying non-Latin-1 text — an Arabic task title, an emoji in a log
+# line. Inside a request handler that exception kills the response *after* the
+# 200 has been sent, so the client sees a truncated stream with no useful error.
+# Force UTF-8 with lossy fallback so logging can never take a request down.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):
+            pass
+
 # Ensure the backend/ directory is on sys.path so all module imports work
 # regardless of which directory uvicorn is launched from or how PYTHONPATH is set.
 _backend_dir = Path(__file__).resolve().parent

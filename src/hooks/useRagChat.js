@@ -2,6 +2,7 @@
 import { streamRagAssistant, pollChatThread, notifyRagUpload } from '@/services/api'
 import { useLanguage } from '@/context/LanguageContext'
 import { localizeError } from '@/utils/errorMessages'
+import { parseBackendDate } from '@/utils/backendDates'
 import { generateThreadId, readChatThread, writeChatThread, updateChatThreadMeta } from '@/services/chatHistory'
 import { triggerTitleGeneration } from '@/services/chatTitleGenerator'
 
@@ -75,6 +76,12 @@ function mapCitationsToSources(citations, dateLocale = 'en-GB') {
       })
     }
     const group = grouped.get(key)
+    // Several chunks of one document collapse into a single card, so the card
+    // reports that document's best match rather than whichever chunk happened
+    // to arrive first (BUG-C05).
+    if (Number.isFinite(entry.relevance_score)) {
+      group.relevance_score = Math.max(group.relevance_score ?? 0, entry.relevance_score)
+    }
     if (!group.documentId && entry.documentId) group.documentId = entry.documentId
     if (!group.mimeType && entry.mimeType) group.mimeType = entry.mimeType
     if (!group.uploadedBy && entry.uploadedBy) group.uploadedBy = entry.uploadedBy
@@ -118,7 +125,7 @@ function hydrateBackendMessages(backendMessages, dateLocale = 'en-GB') {
           role: 'file',
           fileName: parsed.filename,
           documentId: encodeDocumentId(rawDocumentId),
-          timestamp: m.created_at ? new Date(m.created_at) : new Date(),
+          timestamp: parseBackendDate(m.created_at),
         })
         continue
       }
@@ -143,7 +150,7 @@ function hydrateBackendMessages(backendMessages, dateLocale = 'en-GB') {
       role: m.role === 'assistant' ? 'agent' : m.role,
       agentId: 'consultation',
       content: m.content,
-      timestamp: m.created_at ? new Date(m.created_at) : new Date(),
+      timestamp: parseBackendDate(m.created_at),
     })
   }
   return out
@@ -160,7 +167,7 @@ function hydrateBackendMessages(backendMessages, dateLocale = 'en-GB') {
  */
 export function useRagChat({ threadId: initialThreadId = null } = {}) {
   const { strings, isArabic } = useLanguage()
-  const dateLocale = strings?.calLocale || (isArabic ? 'ar-SA' : 'en-GB')
+  const dateLocale = strings?.calLocale || (isArabic ? 'ar-u-ca-gregory-nu-latn' : 'en-GB')
 
   const activeThreadIdRef = useRef(initialThreadId)
   // chatIdRef is the backend chat_id — same value as activeThreadIdRef for RAG
@@ -170,6 +177,8 @@ export function useRagChat({ threadId: initialThreadId = null } = {}) {
   const idCounter = useRef(1)
   // Holds the AbortController for the in-flight stream so stop() can cancel it.
   const abortRef = useRef(null)
+  // True from the moment a turn starts until it settles — see runTurn.
+  const inFlightRef = useRef(false)
 
   const [messages, setMessages] = useState(() => {
     if (!initialThreadId) return []
@@ -314,6 +323,13 @@ export function useRagChat({ threadId: initialThreadId = null } = {}) {
   // Streams one consultation turn built on top of `baseMessages`. Shared by
   // sendMessage (base = current thread) and regenerate (base minus last reply).
   const runTurn = useCallback(async (trimmed, baseMessages, attachments = []) => {
+    // Synchronous re-entrancy guard. `isLoading` is React state, so it does not
+    // flip until the next render: three Send clicks (or two fast Enters) inside
+    // one tick all passed the isLoading check and opened three concurrent
+    // streams against the same thread — each one a full billed completion, and
+    // invisible in the UI because the transcript still showed one turn
+    // (BUG-U02). A ref updates immediately, so the second call returns here.
+    if (inFlightRef.current) return
     const isFirstMessage = !baseMessages.some(m => m.role === 'user')
 
     if (!activeThreadIdRef.current) {
@@ -363,6 +379,7 @@ export function useRagChat({ threadId: initialThreadId = null } = {}) {
       streaming: true,
     }
     setMessages([...baseMessages, ...fileMsgs, userMsg, streamingMsg])
+    inFlightRef.current = true
     setIsLoading(true)
 
     // Collect filenames from all file-card messages on this turn's base plus
@@ -399,6 +416,7 @@ export function useRagChat({ threadId: initialThreadId = null } = {}) {
             ? { ...m, id: finalId, sources, streaming: false }
             : m
         ))
+        inFlightRef.current = false
         setIsLoading(false)
 
         if (isFirstMessage && chat_id) {
@@ -416,6 +434,7 @@ export function useRagChat({ threadId: initialThreadId = null } = {}) {
             ? { ...m, id: nextId(), content: `⚠️ **${label}:** ${localizeError(errMsg, isArabic)}`, streaming: false }
             : m
         ))
+        inFlightRef.current = false
         setIsLoading(false)
       },
       undefined,
@@ -431,19 +450,27 @@ export function useRagChat({ threadId: initialThreadId = null } = {}) {
 
   // Abort the in-flight stream, keeping whatever text already arrived. An empty
   // placeholder (no tokens yet) is dropped so no blank agent bubble lingers.
+  // Abort the in-flight stream, keeping whatever text already arrived.
+  //
+  // The bubble is now kept either way. Dropping an empty one left the user with
+  // a bare question, no sign of what happened, and — because Retry is only
+  // offered on the most recent assistant message — the Retry affordance landed
+  // on the PREVIOUS answer instead of the one they just stopped (BUG-C02).
+  // A stopped notice keeps the turn visible and keeps Retry pointed at it.
   const stop = useCallback(() => {
     abortRef.current?.abort()
     abortRef.current = null
+    inFlightRef.current = false
     setIsLoading(false)
     setMessages(prev => {
       const streaming = prev.find(m => m.id === STREAMING_ID)
       if (!streaming) return prev
-      if (String(streaming.content || '').trim()) {
-        return prev.map(m => m.id === STREAMING_ID ? { ...m, id: nextId(), streaming: false } : m)
-      }
-      return prev.filter(m => m.id !== STREAMING_ID)
+      const partial = String(streaming.content || '').trim()
+      return prev.map(m => m.id === STREAMING_ID
+        ? { ...m, id: nextId(), streaming: false, content: partial || strings.chatStopped, stopped: !partial }
+        : m)
     })
-  }, [])
+  }, [strings])
 
   // Re-run the LLM on the most recent user turn, replacing the current reply.
   // Document filters are rebuilt from the surviving file cards inside runTurn.

@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useEffect } from 'react'
 import { streamSchedulerMessage, getChatThread } from '@/services/api'
 import { useLanguage } from '@/context/LanguageContext'
 import { localizeError } from '@/utils/errorMessages'
+import { parseBackendDate } from '@/utils/backendDates'
 import { generateThreadId, readChatThread, writeChatThread, updateChatThreadMeta } from '@/services/chatHistory'
 import { triggerTitleGeneration } from '@/services/chatTitleGenerator'
 
@@ -34,6 +35,8 @@ export function useSchedulerChat({ threadId: initialThreadId = null } = {}) {
   const idCounter = useRef(1)
   // Holds the AbortController for the in-flight stream so stop() can cancel it.
   const abortRef = useRef(null)
+  // True from the moment a turn starts until it settles — see runTurn.
+  const inFlightRef = useRef(false)
 
   const [messages, setMessages] = useState(() => {
     if (!initialThreadId) return [buildWelcome(isArabic)]
@@ -121,7 +124,7 @@ export function useSchedulerChat({ threadId: initialThreadId = null } = {}) {
               id: idx + 1,
               role: m.role === 'assistant' ? 'agent' : m.role,
               content: m.content,
-              timestamp: m.created_at ? new Date(m.created_at) : new Date(),
+              timestamp: parseBackendDate(m.created_at),
             }))
           idCounter.current = hydrated.length
           setMessages(hydrated)
@@ -144,6 +147,13 @@ export function useSchedulerChat({ threadId: initialThreadId = null } = {}) {
   // Streams one scheduler turn on top of `baseMessages`. Shared by sendMessage
   // (base = current thread) and regenerate (base = thread minus the last reply).
   const runTurn = useCallback(async (trimmed, baseMessages) => {
+    // Synchronous re-entrancy guard. `isLoading` is React state, so it does not
+    // flip until the next render: three Send clicks (or two fast Enters) inside
+    // one tick all passed the isLoading check and opened three concurrent
+    // streams against the same thread — each one a full billed completion, and
+    // invisible in the UI because the transcript still showed one turn
+    // (BUG-U02). A ref updates immediately, so the second call returns here.
+    if (inFlightRef.current) return
     const isFirstMessage = !baseMessages.some(m => m.role === 'user')
 
     if (!activeThreadIdRef.current) {
@@ -163,6 +173,7 @@ export function useSchedulerChat({ threadId: initialThreadId = null } = {}) {
       streaming: true,
     }
     setMessages([...baseMessages, userMsg, streamingMsg])
+    inFlightRef.current = true
     setIsLoading(true)
 
     const controller = new AbortController()
@@ -184,6 +195,7 @@ export function useSchedulerChat({ threadId: initialThreadId = null } = {}) {
         setMessages(prev => prev.map(m =>
           m.id === STREAMING_ID ? { ...m, id: finalId, streaming: false } : m
         ))
+        inFlightRef.current = false
         setIsLoading(false)
 
         // Refresh after each completed scheduler turn. Some backend paths do
@@ -205,6 +217,7 @@ export function useSchedulerChat({ threadId: initialThreadId = null } = {}) {
             ? { ...m, id: nextId(), content: `⚠️ ${localizeError(errMsg, isArabic)}`, streaming: false }
             : m
         ))
+        inFlightRef.current = false
         setIsLoading(false)
       },
       undefined,
@@ -224,6 +237,7 @@ export function useSchedulerChat({ threadId: initialThreadId = null } = {}) {
   const stop = useCallback(() => {
     abortRef.current?.abort()
     abortRef.current = null
+    inFlightRef.current = false
     setIsLoading(false)
     setMessages(prev => {
       const streaming = prev.find(m => m.id === STREAMING_ID)

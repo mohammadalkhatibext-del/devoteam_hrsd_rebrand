@@ -11,12 +11,16 @@ const SECTION_DEFS = [
     icon: 'fa-lock',
     titleKey: 'myDocsSectionPrivate',
     emptyKey: 'myDocsEmptyPrivate',
+    // Empty state offers the upload route; the public scope is read-only, so it
+    // deliberately gets copy only (BUG-U13).
+    canUpload: true,
   },
   {
     key: 'minister',
     icon: 'fa-building-columns',
     titleKey: 'myDocsSectionCeo',
     emptyKey: 'myDocsEmptyCeo',
+    canUpload: true,
   },
   {
     key: 'public',
@@ -179,22 +183,40 @@ export default function MyDocumentsModal({ onClose }) {
             type="button"
             className={styles.closeBtn}
             onClick={onClose}
-            aria-label={strings.cancel ?? 'Close'}
+            aria-label={strings.close ?? 'Close'}
           >
             <i className="fas fa-xmark" aria-hidden="true" />
           </button>
         </div>
 
         {actionError && (
-          <div className={styles.toastError} role="alert">
+          <div className={`${styles.toast} ${styles.toastError}`} role="alert">
             <i className="fas fa-circle-exclamation" aria-hidden="true" />
-            <span>{actionError}</span>
+            <span className={styles.toastText}>{actionError}</span>
+            <button
+              type="button"
+              className={styles.toastDismiss}
+              onClick={() => setActionError(null)}
+              aria-label={strings.close ?? 'Close'}
+              title={strings.close ?? 'Close'}
+            >
+              <i className="fas fa-xmark" aria-hidden="true" />
+            </button>
           </div>
         )}
         {actionSuccess && (
-          <div className={styles.toastSuccess} role="status">
+          <div className={`${styles.toast} ${styles.toastSuccess}`} role="status">
             <i className="fas fa-circle-check" aria-hidden="true" />
-            <span>{actionSuccess}</span>
+            <span className={styles.toastText}>{actionSuccess}</span>
+            <button
+              type="button"
+              className={styles.toastDismiss}
+              onClick={() => setActionSuccess(null)}
+              aria-label={strings.close ?? 'Close'}
+              title={strings.close ?? 'Close'}
+            >
+              <i className="fas fa-xmark" aria-hidden="true" />
+            </button>
           </div>
         )}
 
@@ -225,7 +247,19 @@ export default function MyDocumentsModal({ onClose }) {
                 </div>
 
                 {items.length === 0 ? (
-                  <div className={styles.emptyState}>{strings[section.emptyKey]}</div>
+                  <div className={styles.emptyState}>
+                    <span>{strings[section.emptyKey]}</span>
+                    {section.canUpload && (
+                      <button
+                        type="button"
+                        className={styles.emptyAction}
+                        onClick={() => { onClose?.(); navigate('/consultation-agent') }}
+                      >
+                        <i className="fas fa-arrow-up-from-bracket" aria-hidden="true" />
+                        {strings.myDocsEmptyAction ?? 'Upload a document'}
+                      </button>
+                    )}
+                  </div>
                 ) : (
                   <div className={styles.list}>
                     {items.map((doc) => {

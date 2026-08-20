@@ -1,9 +1,15 @@
 import { useEffect } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
 
-// Bottom-center, fixed-position bilingual banner for speech-related errors
+// Top-center, fixed-position bilingual banner for speech-related errors
 // (mic permission denied, no input device, missing TTS voice). Shared by
 // every page that uses useSpeech so the user always sees the same UI.
+//
+// Anchored to the TOP: every consumer (assistant, consultation, agent modal,
+// calendar and tasks bubbles) puts its composer at the bottom of the viewport,
+// so a bottom-anchored banner was drawn straight over the input — banner text
+// and the composer placeholder overlapped in the same strip. The top edge is
+// free on all of them, and the z-index keeps it above the error toast layer.
 export default function SpeechErrorBanner({ message, onDismiss, autoDismissMs = 10000 }) {
   const { isArabic } = useLanguage()
 
@@ -24,10 +30,10 @@ export default function SpeechErrorBanner({ message, onDismiss, autoDismissMs = 
       role="alert"
       style={{
         position: 'fixed',
-        bottom: 24,
+        top: 24,
         left: '50%',
         transform: 'translateX(-50%)',
-        zIndex: 1000,
+        zIndex: 10030,
         maxWidth: 'min(90vw, 520px)',
         padding: '10px 14px',
         borderRadius: 8,

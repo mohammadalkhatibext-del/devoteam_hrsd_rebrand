@@ -4,7 +4,7 @@ import AnimatedWordText from '@/components/common/AnimatedWordText'
 import styles from './NotFound.module.css'
 
 export default function NotFoundPage() {
-  const { language } = useLanguage()
+  const { language, strings } = useLanguage()
   const isArabic = language === 'ar'
 
   const title = isArabic ? 'الصفحة غير موجودة' : 'Page Not Found'
@@ -15,18 +15,46 @@ export default function NotFoundPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.content}>
-        <i className={`fa-solid fa-map-location-dot ${styles.icon}`} />
-        <h1 className={styles.errorCode}>404</h1>
-        <div className={styles.divider} />
-        <h2 className={styles.title}>
-          <AnimatedWordText text={title} />
-        </h2>
-        <p className={styles.description}>{description}</p>
-        <Link to="/assistant" className={styles.button}>
-          <i className={`fa-solid ${isArabic ? 'fa-arrow-right' : 'fa-arrow-left'}`} />
-          {buttonText}
-        </Link>
+      {/* Same shell as the Assistant and Consultation heroes: recessed sand
+          gutter outside, white rounded pane inside, poppy bloom behind the
+          content. A 404 should look like part of the product, not a separate
+          error screen. */}
+      <div className={styles.pane}>
+        <div className={styles.glow} aria-hidden="true" />
+
+        <div className={styles.topBar}>
+          <Link
+            to="/assistant"
+            className={styles.logoLink}
+            aria-label={strings.navAssistant ?? strings.brandName ?? 'Home'}
+            title={strings.navAssistant ?? strings.brandName ?? 'Home'}
+          >
+            <img
+              src="/images/logo/devoteam-primary.svg"
+              alt={strings.brandName ?? 'Devoteam'}
+              width={1118}
+              height={330}
+              fetchPriority="high"
+              decoding="async"
+              draggable={false}
+              className={styles.logo}
+            />
+          </Link>
+        </div>
+
+        <div className={styles.content}>
+          <h1 className={styles.title}>
+            <AnimatedWordText text={title} />
+          </h1>
+          <p className={styles.description}>{description}</p>
+          <Link to="/assistant" className={styles.button}>
+            <i
+              className={`fa-solid ${isArabic ? 'fa-arrow-right' : 'fa-arrow-left'}`}
+              aria-hidden="true"
+            />
+            {buttonText}
+          </Link>
+        </div>
       </div>
     </div>
   )

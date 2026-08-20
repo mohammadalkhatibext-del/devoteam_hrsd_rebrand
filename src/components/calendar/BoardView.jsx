@@ -232,10 +232,10 @@ export default function BoardView({ events, onEventClick, updateTaskStatus, onDe
         }
       }
     } else {
-      // updateTaskStatus is now optimistic-with-rollback inside useTasksCalendar
-      // — catch the rejection here so a backend 500 doesn't surface as an
-      // unhandled promise. The hook already snaps the visible status back.
-      Promise.resolve(updateTaskStatus(dragId, col)).catch(() => { /* hook handles UI rollback */ })
+      // Optimistic-with-rollback inside useTasksCalendar; the Tasks page wraps
+      // this to roll back *and* toast. The catch is a backstop so an unwrapped
+      // caller can never raise an unhandled rejection.
+      Promise.resolve(updateTaskStatus(dragId, col)).catch(() => { /* surfaced by caller */ })
     }
 
     setDragId(null)
@@ -247,7 +247,7 @@ export default function BoardView({ events, onEventClick, updateTaskStatus, onDe
     if (!dragId) return
     const draggedTask = filteredEvents.find(t => t.id === dragId)
     if (draggedTask && taskCol(draggedTask) !== column) {
-      Promise.resolve(updateTaskStatus(dragId, column)).catch(() => { /* hook handles UI rollback */ })
+      Promise.resolve(updateTaskStatus(dragId, column)).catch(() => { /* surfaced by caller */ })
     }
     setDragId(null)
   }

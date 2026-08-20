@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useAgentChat } from '@/hooks/useAgentChat'
 import { useSpeech } from '@/hooks/useSpeech'
 import { useLanguage } from '@/context/LanguageContext'
-import { getAgent, rateAgentChat, confirmAgentBehavior, rejectAgentBehavior, uploadAgentDocument, listAgentDocuments } from '@/services/api'
+import { getAgent, rateAgentChat, confirmAgentBehavior, rejectAgentBehavior, uploadAgentDocument, listAgentDocuments, deleteAgentDocument } from '@/services/api'
 import ChatMessages from '@/components/chat/ChatMessages'
 import ChatInput from '@/components/chat/ChatInput'
 import SpeechErrorBanner from '@/components/chat/SpeechErrorBanner'
@@ -49,25 +49,42 @@ export default function AgentChatModal({ agent, initialChatId = null, onClose, o
   const [searchParams, setSearchParams] = useSearchParams()
   const agentId = String(agent.agent_id)
   const newChatToken = searchParams.get('new')
+  // Bumped to remount ChatInput so it re-reads (the now-absent) draft.
+  const [inputResetKey, setInputResetKey] = useState(0)
 
-  const { messages, sendMessage, isLoading, chatId, clearMessages, stop, regenerate } = useAgentChat(agentId, {
+  const { messages, sendMessage, isLoading, chatId, mintedChatId, clearMessages, stop, regenerate } = useAgentChat(agentId, {
     initialChatId,
     agentName: agent.name,
   })
 
-  // Sync the in-flight chatId to the URL so navigating to another agent and
-  // back to /agents reopens this exact thread instead of a blank chat.
-  // Agents.jsx also mirrors {agentId, chatId} into localStorage so a
-  // visit to /agents with no URL params restores the most recent chat.
+  // Publish a NEWLY CREATED conversation to the URL so navigating away and back
+  // to /agents reopens this exact thread instead of a blank chat. Agents.jsx
+  // also mirrors {agentId, chatId} into localStorage for the no-params case.
+  //
+  // Deliberately keyed on `mintedChatId`, not `chatId`. Syncing `chatId` made
+  // this effect and the ?thread= param two writers of one value, each a render
+  // behind the other: picking a different conversation in the sidebar sent them
+  // into an endless swap and the two chats visibly strobed. `mintedChatId` is
+  // set only when the hook creates an id, so a URL-driven thread change is
+  // followed, never argued with.
+  // Each minted id is published exactly once. `searchParams` has to stay in the
+  // dependency list (the effect reads it), so without this ref a later, unrelated
+  // URL change would re-run the effect and re-publish an id the hook has already
+  // moved on from — the same fight in a slower form. It also covers the one
+  // commit where the hook has cleared mintedChatId but this closure still holds
+  // the previous value.
+  const publishedChatIdRef = useRef(null)
+
   useEffect(() => {
-    if (!chatId) return
-    if (searchParams.get('chat') !== agentId || searchParams.get('thread') !== chatId) {
-      const next = new URLSearchParams(searchParams)
-      next.set('chat', agentId)
-      next.set('thread', chatId)
-      setSearchParams(next, { replace: true })
-    }
-  }, [chatId, agentId, searchParams, setSearchParams])
+    if (!mintedChatId) return
+    if (publishedChatIdRef.current === mintedChatId) return
+    publishedChatIdRef.current = mintedChatId
+    if (searchParams.get('chat') === agentId && searchParams.get('thread') === mintedChatId) return
+    const next = new URLSearchParams(searchParams)
+    next.set('chat', agentId)
+    next.set('thread', mintedChatId)
+    setSearchParams(next, { replace: true })
+  }, [mintedChatId, agentId, searchParams, setSearchParams])
   const {
     sttSupported, isListening, transcript, audioLevel,
     startListening, stopListening,
@@ -105,6 +122,12 @@ export default function AgentChatModal({ agent, initialChatId = null, onClose, o
   useEffect(() => {
     if (!newChatToken) return
     clearMessages()
+    // New Chat is a clean slate, so the draft written for the *previous*
+    // conversation goes with it. ChatInput seeds its text from localStorage on
+    // mount only, so the key bump is what makes the cleared draft visible —
+    // removing the entry alone leaves the stale text on screen (BUG-A02).
+    try { localStorage.removeItem(`draft:agent:${agentId}`) } catch { /* storage unavailable */ }
+    setInputResetKey(k => k + 1)
     setIsDone(false)
     setRating(null)
     setIsRating(false)
@@ -273,10 +296,25 @@ export default function AgentChatModal({ agent, initialChatId = null, onClose, o
     writePendingUploads(`agent:${agentId}`, [])
   }, [agentId])
 
-  const removeUpload = useCallback((uploadId) => {
+  // Chat attachments are permanent knowledge-base additions (the strip says so
+  // below). Dropping only the chip therefore left the agent's corpus silently
+  // changed with no way back from the chat — the one gesture that reads as
+  // "undo this attachment" did nothing to it (BUG-A01). Delete for real.
+  const removeUpload = useCallback(async (uploadId) => {
     stopProgress(uploadId)
+    const target = uploads.find((item) => item.id === uploadId)
     setUploads((prev) => prev.filter((item) => item.id !== uploadId))
-  }, [stopProgress])
+
+    // document_id is the storage path; only a completed upload has one.
+    const storagePath = target?.documentIdRaw
+    if (!storagePath) return
+    try {
+      await deleteAgentDocument(agentId, storagePath)
+      if (mountedRef.current) setDocCount((c) => Math.max(0, c - 1))
+    } catch (err) {
+      showToast(err, strings.agentDocDeleteFailed ?? 'Could not remove the document.')
+    }
+  }, [stopProgress, uploads, agentId, showToast, strings.agentDocDeleteFailed])
 
   const startProgress = useCallback((uploadId) => {
     const timer = window.setInterval(() => {
@@ -450,13 +488,24 @@ export default function AgentChatModal({ agent, initialChatId = null, onClose, o
     onClose()
   }, [onClose, stopListening, stopSpeaking])
 
-  // On open: check if Trainer already has a pending proposal for this agent
+  // On open: check whether the Trainer has a proposal waiting for this agent.
+  //
+  // This deliberately does NOT gate on agent.has_pending_proposal. That flag
+  // comes from the shared agents cache, which is not refetched while the user
+  // works inside the chat — so after rating a conversation here it still reads
+  // false, the check was skipped, and a proposal dismissed with X could only be
+  // reached again through the original ?thread=<id> URL (BUG-A03). The server
+  // is the only authority on whether something is pending.
   useEffect(() => {
-    if (!agent.has_pending_proposal) return
+    let cancelled = false
     getAgent(agentId)
-      .then(detail => { if (detail.pending_behavior) setPendingBehavior(detail.pending_behavior) })
+      .then(detail => {
+        if (cancelled) return
+        if (detail?.pending_behavior) setPendingBehavior(detail.pending_behavior)
+      })
       .catch(() => {})
-  }, [agentId, agent.has_pending_proposal])
+    return () => { cancelled = true }
+  }, [agentId])
 
   // No body-scroll lock needed — fullscreen fills the .page content area only,
   // so the viewport (header + sidebar) is never covered.
@@ -779,8 +828,8 @@ export default function AgentChatModal({ agent, initialChatId = null, onClose, o
                         <button
                           type="button"
                           className={styles.chatUploadPanelRowRemove}
-                          aria-label="Remove uploaded file"
-                          title="Remove"
+                          aria-label={strings.agentChatUploadRemoveTitle}
+                          title={strings.agentChatUploadRemoveTitle}
                           onClick={(e) => {
                             e.stopPropagation()
                             removeUpload(item.id)
@@ -865,8 +914,8 @@ export default function AgentChatModal({ agent, initialChatId = null, onClose, o
                   <button
                     type="button"
                     className={styles.chatUploadBarRemove}
-                    aria-label="Remove uploaded file"
-                    title="Remove"
+                    aria-label={strings.agentChatUploadRemoveTitle}
+                    title={strings.agentChatUploadRemoveTitle}
                     onClick={(e) => {
                       e.stopPropagation()
                       removeUpload(latestUpload.id)
@@ -887,11 +936,24 @@ export default function AgentChatModal({ agent, initialChatId = null, onClose, o
                       style={{ width: `${latestUpload.progress}%` }}
                     />
                   </div>
+
+                  {/* The attachment is not one-off: it is indexed into the
+                      agent's knowledge base and stays there. Saying so is the
+                      difference between a deliberate choice and a silent change
+                      to what the agent knows (BUG-A01). Occupies the space the
+                      progress track gives up once the upload completes. */}
+                  {latestUpload.status === 'done' && (
+                    <span className={styles.chatUploadKbHint}>
+                      <i className="fas fa-circle-info" aria-hidden="true" />
+                      {strings.agentChatUploadKbHint}
+                    </span>
+                  )}
                 </button>
               </div>
             )}
 
             <ChatInput
+              key={inputResetKey}
               onSend={handleSendMessage}
               onStop={stop}
               // Disable the input both while a reply is streaming AND while

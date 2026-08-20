@@ -162,6 +162,16 @@ export default function TimePicker({ value, onChange, ariaLabel }) {
     flush(p) // pass p explicitly — no ref timing risk
   }
 
+  // Done is the explicit accept gesture, so it commits whatever the wheels are
+  // showing. Without this, opening the picker and pressing Done straight away
+  // threw away the highlighted default (9:00 AM): the field stayed on "Select
+  // time" and the disabled Add Task button gave no clue why. Touching a wheel
+  // already flushes live, so this only changes the accept-the-default case.
+  const handleDone = () => {
+    flush()
+    setOpen(false)
+  }
+
   useEffect(() => {
     if (!open) return
     const handler = (e) => { if (!wrapRef.current?.contains(e.target)) setOpen(false) }
@@ -185,9 +195,13 @@ export default function TimePicker({ value, onChange, ariaLabel }) {
       const d = new Date()
       d.setHours(hours, Number.parseInt(minutes, 10) || 0, 0, 0)
       try {
+        // hour12 is explicit: calLocale is en-GB, whose default is 24-hour, so
+        // the trigger rendered "09:00" for a value the 12-hour wheels had just
+        // been used to pick, dropping the AM/PM the user selected.
         return new Intl.DateTimeFormat(strings.calLocale || 'en-US', {
           hour: 'numeric',
           minute: '2-digit',
+          hour12: true,
         }).format(d)
       } catch {
         return `${String(hours).padStart(2,'0')}:${minutes}`
@@ -247,7 +261,7 @@ export default function TimePicker({ value, onChange, ariaLabel }) {
               ))}
             </div>
           </div>
-          <button type="button" className={styles.doneBtn} onClick={() => setOpen(false)}>
+          <button type="button" className={styles.doneBtn} onClick={handleDone}>
             {strings.done || 'Done'}
           </button>
         </div>

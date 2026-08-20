@@ -482,9 +482,7 @@ async def list_conversations(
           AND agent_type = 'scheduler'
           AND is_deleted = 0
         GROUP BY chat_id
-        -- Alias, not MAX(created_at): ORA-00935 on TIMESTAMP WITH TIME ZONE.
-        -- See the note in tasks_manager/service.py:list_conversations.
-        ORDER BY updated_at DESC
+        ORDER BY MAX(created_at) DESC
         """,
         {"user_id": user_id},
     )

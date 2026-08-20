@@ -161,6 +161,7 @@ async def list_agents(
                ca.learned_behavior,
                CASE WHEN ca.pending_behavior IS NOT NULL THEN 1 ELSE 0 END AS has_pending_proposal,
                ca.trainer_last_run_at,
+               ca.created_at,
                NVL(dc.document_count, 0) AS document_count
         FROM {TABLE_CUSTOM_AGENTS} ca
         LEFT JOIN (

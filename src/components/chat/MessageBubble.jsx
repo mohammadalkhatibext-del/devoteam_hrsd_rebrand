@@ -113,6 +113,9 @@ function stripCitationMarkers(text) {
     )
 }
 
+// Below this, a retrieved chunk is a loose match and the card says so.
+const WEAK_SOURCE_THRESHOLD = 0.6
+
 function MessageBubble({
   message,
   shouldStream = false,
@@ -130,6 +133,10 @@ function MessageBubble({
   const sources = message.sources ?? []
   const redirectTo = message.redirectTo ?? null
   const redirectMeta = redirectTo ? REDIRECT_LABELS[redirectTo] : null
+  // The CTA belongs to the reply, not to the app chrome: an Arabic question
+  // asked while the UI is in English gets an Arabic RTL answer, so the button
+  // under it must read Arabic with a left-pointing arrow too. Falls back to the
+  // UI language when the body has no strong script signal (dir 'auto').
   const [showSources, setShowSources] = useState(sources.length > 0)
   const isUser  = message.role === 'user'
   const isAgent = message.role === 'agent'
@@ -140,6 +147,7 @@ function MessageBubble({
     () => detectTextDirection(fullContent),
     [fullContent],
   )
+  const redirectIsArabic = textDirection === 'rtl' || (textDirection === 'auto' && isArabic)
   const hasExplainability = isAgent && (sources.length > 0 || message.reasoning)
 
   // Localised "sent at" label revealed on hover (HH:MM). Falls back to empty
@@ -150,7 +158,12 @@ function MessageBubble({
     try {
       // 12-hour clock with an AM/PM (ص/م in Arabic) marker so the label reads
       // as a time rather than a bare number.
-      return ts.toLocaleTimeString(isArabic ? 'ar-SA' : 'en-US', {
+      //
+      // Locale comes from strings.calLocale, which is 'ar-u-ca-gregory-nu-latn'
+      // — Gregorian calendar, Latin digits. A hardcoded 'ar-SA' here rendered
+      // Arabic-Indic numerals ("٤:٠٨ م") while every other surface in the same
+      // session showed Western digits (BUG-U11).
+      return ts.toLocaleTimeString(strings.calLocale || (isArabic ? 'ar' : 'en-US'), {
         hour: 'numeric',
         minute: '2-digit',
         hour12: true,
@@ -158,7 +171,7 @@ function MessageBubble({
     } catch {
       return ''
     }
-  }, [message.timestamp, isArabic])
+  }, [message.timestamp, isArabic, strings.calLocale])
 
   // ── Friendly error presentation ──────────────────────────────────
   // Hooks mark failures with a leading ⚠️. Raw backend payloads (headers,
@@ -252,7 +265,7 @@ function MessageBubble({
 
         {/* Redirect CTA — orchestrator declined and points the user at another agent */}
         {isAgent && redirectMeta && (
-          <div className={styles.redirectRow}>
+          <div className={styles.redirectRow} dir={redirectIsArabic ? 'rtl' : 'ltr'}>
             <button
               type="button"
               className={styles.redirectBtn}
@@ -262,8 +275,8 @@ function MessageBubble({
               }}
             >
               <i className={`fas ${redirectMeta.icon}`} />
-              <span>{isArabic ? redirectMeta.ar : redirectMeta.en}</span>
-              <i className={`fas ${isArabic ? 'fa-arrow-left' : 'fa-arrow-right'}`} />
+              <span>{redirectIsArabic ? redirectMeta.ar : redirectMeta.en}</span>
+              <i className={`fas ${redirectIsArabic ? 'fa-arrow-left' : 'fa-arrow-right'}`} />
             </button>
           </div>
         )}
@@ -432,6 +445,19 @@ function MessageBubble({
                         <span className={styles.sourceMeta}>{metaParts.join(' · ')}</span>
                       )}
                     </span>
+                    {/* US-04 lists a confidence figure among the required citation
+                        metadata. The API has always returned relevance_score; the
+                        card just never rendered it (BUG-C05). Weak matches are
+                        marked so a 47% source is not read with the same weight as
+                        a 98% one. */}
+                    {Number.isFinite(s.relevance_score) && (
+                      <span
+                        className={`${styles.sourceScore} ${s.relevance_score < WEAK_SOURCE_THRESHOLD ? styles.sourceScoreWeak : ''}`}
+                        title={`${strings.sourceConfidence ?? 'Match confidence'}: ${(s.relevance_score * 100).toFixed(1)}%`}
+                      >
+                        {Math.round(s.relevance_score * 100)}%
+                      </span>
+                    )}
                   </button>
 
                   {pageSegments.length > 0 && (

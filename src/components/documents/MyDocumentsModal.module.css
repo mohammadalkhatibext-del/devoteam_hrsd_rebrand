@@ -233,6 +233,32 @@
   border: 1px dashed #fddade;
   border-radius: 12px;
   text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.emptyAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: none;
+  border-radius: var(--btn-radius);
+  background: var(--btn-fill);
+  color: var(--btn-ink);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: var(--btn-weight);
+  cursor: pointer;
+}
+
+.emptyAction:hover { background: var(--btn-fill-hover); }
+
+.emptyAction:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
 }
 
 .loadingState,
@@ -342,28 +368,58 @@
   cursor: not-allowed;
 }
 
-.toastError {
+/* Success and error shared one red field, so "Document deleted." read as a
+   failure (BUG-U04). Geometry is shared; colour is the only difference, and it
+   comes from the same --color-success / --color-error tokens the rest of the
+   app already uses for upload-complete and priority badges. */
+.toast {
   margin: 12px 28px 0;
   padding: 10px 14px;
-  background: #fde9ec;
-  color: #a5202f;
   border-radius: var(--radius-sm);
   font-size: 0.85rem;
   display: flex;
   align-items: center;
   gap: 8px;
+  animation: fadeIn 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
+}
+
+.toastError {
+  background: #fde9ec;
+  color: #a5202f;
+  box-shadow: inset 0 0 0 1px rgba(165, 32, 47, 0.22);
 }
 
 .toastSuccess {
-  margin: 12px 28px 0;
-  padding: 10px 14px;
-  background: #fde9ec;
-  color: #d6334a;
+  background: rgba(90, 184, 145, 0.16);
+  color: var(--color-success-text);
+  box-shadow: inset 0 0 0 1px rgba(47, 125, 92, 0.28);
+}
+
+/* Pushes the dismiss control to the trailing edge in both directions. */
+.toastText { flex: 1; min-width: 0; }
+
+.toastDismiss {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  padding: 2px;
+  cursor: pointer;
+  color: inherit;
+  opacity: 0.7;
   border-radius: var(--radius-sm);
-  font-size: 0.85rem;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  line-height: 1;
+}
+
+.toastDismiss:hover { opacity: 1; }
+
+.toastDismiss:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+  opacity: 1;
 }
 
 @keyframes fadeIn {

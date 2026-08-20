@@ -88,81 +88,12 @@ export default function TaskTodayView({ viewDay, events, onEventClick, onAddEven
           </button>
         </div>
 
-        {/* To-do tasks (no time) */}
-        {todoItems.length > 0 && (
-          <div className={styles.todoSection}>
-            <div className={styles.sectionLabel}>
-              <i className="fas fa-list-check" aria-hidden="true" />
-              {strings.calTodayTasks}
-              <span className={styles.sectionCount}>{todoItems.length}</span>
-            </div>
-            <div className={styles.todoList}>
-              {todoItems.map(task => {
-                const preview = descriptionPreview(task.description)
-                return (
-                  <div
-                    key={task.id}
-                    className={`${styles.todoItem} ${task.status === 'done' ? styles.todoDone : ''}`}
-                    onClick={() => confirmId === task.id ? null : onEventClick(task)}
-                  >
-                    <button
-                      className={`${styles.todoCheckbox} ${task.status === 'done' ? styles.todoChecked : ''}`}
-                      type="button"
-                      onClick={(e) => toggleDone(e, task)}
-                      title={getStatusLabel(task.status, strings)}
-                    >
-                      {task.status === 'done' && <i className="fas fa-check" aria-hidden="true" />}
-                    </button>
-
-                    <div className={styles.todoContent}>
-                      <div className={styles.todoTitleRow}>
-                        <span className={`${styles.todoTitle} ${task.status === 'done' ? styles.todoTitleDone : ''}`}>
-                          {task.title}
-                        </span>
-                        <span className={`${styles.priorityBadge} ${getPriorityClass(task.priority)}`}>
-                          {getPriorityLabel(task.priority, strings)}
-                        </span>
-                      </div>
-                      {preview && (
-                        <div className={styles.todoDesc}>{preview}</div>
-                      )}
-                    </div>
-
-                    {confirmId === task.id ? (
-                      <div className={styles.confirmInline}>
-                        <button
-                          className={styles.eventActionBtn}
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); setConfirmId(null) }}
-                        ><i className="fas fa-xmark" aria-hidden="true" /></button>
-                        <button
-                          className={styles.eventActionBtn}
-                          type="button"
-                          style={{ color: 'var(--color-error)' }}
-                          onClick={(e) => { e.stopPropagation(); setConfirmId(null); onDeleteEvent(task.id) }}
-                        ><i className="fas fa-check" aria-hidden="true" /></button>
-                      </div>
-                    ) : (
-                      <button
-                        className={styles.eventActionBtn}
-                        type="button"
-                        title="Delete"
-                        onClick={(e) => { e.stopPropagation(); setConfirmId(task.id) }}
-                      ><i className="fas fa-trash" aria-hidden="true" /></button>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
         {/* Agenda items (with time) */}
         <div className={styles.agendaSection}>
           {agendaItems.length > 0 && (
             <div className={styles.sectionLabel}>
               <i className="fas fa-clock" aria-hidden="true" />
-              {strings.calTodayAgenda}
+              {strings.calSectionAgenda ?? strings.calTodayAgenda}
               <span className={styles.sectionCount}>{agendaItems.length}</span>
             </div>
           )}
@@ -273,6 +204,75 @@ export default function TaskTodayView({ viewDay, events, onEventClick, onAddEven
             })}
           </div>
         </div>
+
+        {/* To-do tasks (no time) */}
+        {todoItems.length > 0 && (
+          <div className={styles.todoSection}>
+            <div className={styles.sectionLabel}>
+              <i className="fas fa-list-check" aria-hidden="true" />
+              {strings.calSectionTodo ?? strings.calTodayTasks}
+              <span className={styles.sectionCount}>{todoItems.length}</span>
+            </div>
+            <div className={styles.todoList}>
+              {todoItems.map(task => {
+                const preview = descriptionPreview(task.description)
+                return (
+                  <div
+                    key={task.id}
+                    className={`${styles.todoItem} ${task.status === 'done' ? styles.todoDone : ''}`}
+                    onClick={() => confirmId === task.id ? null : onEventClick(task)}
+                  >
+                    <button
+                      className={`${styles.todoCheckbox} ${task.status === 'done' ? styles.todoChecked : ''}`}
+                      type="button"
+                      onClick={(e) => toggleDone(e, task)}
+                      title={getStatusLabel(task.status, strings)}
+                    >
+                      {task.status === 'done' && <i className="fas fa-check" aria-hidden="true" />}
+                    </button>
+
+                    <div className={styles.todoContent}>
+                      <div className={styles.todoTitleRow}>
+                        <span className={`${styles.todoTitle} ${task.status === 'done' ? styles.todoTitleDone : ''}`}>
+                          {task.title}
+                        </span>
+                        <span className={`${styles.priorityBadge} ${getPriorityClass(task.priority)}`}>
+                          {getPriorityLabel(task.priority, strings)}
+                        </span>
+                      </div>
+                      {preview && (
+                        <div className={styles.todoDesc}>{preview}</div>
+                      )}
+                    </div>
+
+                    {confirmId === task.id ? (
+                      <div className={styles.confirmInline}>
+                        <button
+                          className={styles.eventActionBtn}
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); setConfirmId(null) }}
+                        ><i className="fas fa-xmark" aria-hidden="true" /></button>
+                        <button
+                          className={styles.eventActionBtn}
+                          type="button"
+                          style={{ color: 'var(--color-error)' }}
+                          onClick={(e) => { e.stopPropagation(); setConfirmId(null); onDeleteEvent(task.id) }}
+                        ><i className="fas fa-check" aria-hidden="true" /></button>
+                      </div>
+                    ) : (
+                      <button
+                        className={styles.eventActionBtn}
+                        type="button"
+                        title="Delete"
+                        onClick={(e) => { e.stopPropagation(); setConfirmId(task.id) }}
+                      ><i className="fas fa-trash" aria-hidden="true" /></button>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

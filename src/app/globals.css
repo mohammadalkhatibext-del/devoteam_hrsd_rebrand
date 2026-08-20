@@ -210,6 +210,21 @@
   --text-4xl:    3rem;      /* 48px  H1 */
   --text-hero:   4rem;      /* 64px  Display */
 
+  /* Primary action button — one geometry, everywhere.
+     The same "primary action" role used to render as three different
+     components: radius 15px / padding 10px 16px / weight 500 on Agents,
+     radius 9999px / padding 6px 14px on Tasks, and a dark-grey fill on the
+     modal CTA instead of the brand poppy (BUG-U05). Anything that reads as a
+     primary action must consume these rather than restating its own values. */
+  --btn-radius:     var(--radius-full);
+  --btn-padding-y:  10px;
+  --btn-padding-x:  var(--space-5);
+  --btn-weight:     500;
+  --btn-font-size:  var(--text-sm);
+  --btn-fill:       var(--color-teal);
+  --btn-fill-hover: var(--color-teal-dark);
+  --btn-ink:        #ffffff;
+
   /* Spacing */
   --space-1: 4px;  --space-2: 8px;   --space-3: 12px;
   --space-4: 16px; --space-5: 20px;  --space-6: 24px;
@@ -514,4 +529,37 @@ ul, ol { list-style: none; }
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+
+/* ── Logout transition (BUG-N11) ──────────────────────────────────────────
+   Rendered by main.jsx outside the router, so it cannot use a CSS module. */
+.logoutOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10040;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(2px);
+  color: var(--color-ink);
+  font-size: var(--text-base);
+  font-weight: 500;
+}
+
+.logoutSpinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--color-sand-border);
+  border-top-color: var(--color-teal);
+  border-radius: 50%;
+  animation: logoutSpin 0.7s linear infinite;
+}
+
+@keyframes logoutSpin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .logoutSpinner { animation-duration: 2s; }
 }

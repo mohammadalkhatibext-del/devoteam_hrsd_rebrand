@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from '@/app/calendar/page.module.css'
 import { useTasksCalendar } from '@/hooks/useTasksCalendar'
+import { useErrorToast } from '@/hooks/useErrorToast'
 import { useLanguage } from '@/context/LanguageContext'
+import ErrorToast from '@/components/common/ErrorToast'
 import TaskTodayView  from '@/components/calendar/TaskTodayView'
 import WeekView       from '@/components/calendar/WeekView'
 import MonthView      from '@/components/calendar/MonthView'
@@ -37,6 +39,20 @@ export default function TasksPage() {
     addEvent, deleteEvent, updateEvent, updateTaskStatus,
     isSameDay, getEventsForDate, getWeekDays, getMonthGrid,
   } = useTasksCalendar()
+
+  const { message: toastMessage, showError: showToast, clearError: clearToast } = useErrorToast()
+
+  // Status writes are optimistic with rollback inside the hook. The rollback on
+  // its own is indistinguishable from a drag that never registered, so the user
+  // retries against a failing backend (BUG-T11). Wrapping every caller here
+  // covers the board drag and the Today-view checkbox in one place.
+  const handleUpdateTaskStatus = useCallback(async (taskId, status) => {
+    try {
+      await updateTaskStatus(taskId, status)
+    } catch (err) {
+      showToast(err, strings.calStatusUpdateFailed)
+    }
+  }, [updateTaskStatus, showToast, strings])
 
   // Show the loader only for the initial fetch (no events yet). Subsequent
   // re-fetches happen in the background — the visible cards already reflect
@@ -79,6 +95,14 @@ export default function TasksPage() {
           <Link to="/assistant" className={styles.brandLogoLink} aria-label={strings.navAssistant ?? strings.brandName} title={strings.navAssistant ?? strings.brandName}>
             <img src="/images/logo/devoteam-primary.svg" alt={strings.brandName} width={1118} height={330} fetchPriority="high" decoding="async" draggable={false} className={`${styles.brandLogo} ${styles.brandLogoLg}`} />
           </Link>
+          {/* Section indicator. The header showed only the date, so with the
+              sidebar collapsed to the icon rail there was no cue at all to which
+              workspace was active (BUG-N09). .brandTextCentered already existed
+              for this slot — the markup for it was simply never added. */}
+          <span className={styles.brandRule} aria-hidden="true" />
+          <span className={`${styles.brandText} ${styles.brandTextCentered}`}>
+            <span className={styles.brandTitle}>{strings.navTasks}</span>
+          </span>
         </div>
 
         {/* Centered date navigator — prev · date · next grouped as one pill. */}
@@ -153,7 +177,7 @@ export default function TasksPage() {
                 onEventClick={handleOpenTask}
                 onAddEvent={openCreateModal}
                 onDeleteEvent={deleteEvent}
-                updateTaskStatus={updateTaskStatus}
+                updateTaskStatus={handleUpdateTaskStatus}
               />
             )}
             {currentView === 'week' && (
@@ -183,7 +207,7 @@ export default function TasksPage() {
               <BoardView
                 events={events}
                 onEventClick={handleOpenTask}
-                updateTaskStatus={updateTaskStatus}
+                updateTaskStatus={handleUpdateTaskStatus}
                 onDeleteEvent={deleteEvent}
               />
             )}
@@ -192,6 +216,12 @@ export default function TasksPage() {
       </div>
 
       <TasksChatBubble />
+
+      <ErrorToast
+        message={toastMessage}
+        onClose={clearToast}
+        title={strings.calStatusUpdateError ?? 'Error'}
+      />
 
       {/* ── Modals ── */}
       {openModal === 'dayAction' && selectedDay && (

@@ -148,9 +148,11 @@ export function useTasksCalendar() {
   // since the fetch started, discarding stale responses from concurrent calls.
   const fetchGenRef = useRef(0)
 
-  const fetchTasksForMonth = useCallback(async (month) => {
-    const start = new Date(month.getFullYear(), month.getMonth() - 1, 1)
-    const end   = new Date(month.getFullYear(), month.getMonth() + 2, 0)
+  // Loads the three-month window centred on `anchor`. The anchor is whatever
+  // date the visible view is currently showing, not necessarily `currentMonth`.
+  const fetchTasksAround = useCallback(async (anchor) => {
+    const start = new Date(anchor.getFullYear(), anchor.getMonth() - 1, 1)
+    const end   = new Date(anchor.getFullYear(), anchor.getMonth() + 2, 0)
     const startStr = toDateStr(start)
     const endStr   = toDateStr(end)
 
@@ -179,17 +181,36 @@ export function useTasksCalendar() {
 
   useEffect(() => {
     fetchedWindowRef.current = { start: null, end: null }
-    fetchTasksForMonth(currentMonth)
-  }, [currentMonth, fetchTasksForMonth])
+    fetchTasksAround(currentMonth)
+  }, [currentMonth, fetchTasksAround])
+
+  // Only Month view is anchored on `currentMonth`. Week view walks `weekStart`
+  // and Today/Board walk `viewDay`, neither of which re-ran the fetch above,
+  // so stepping past the window loaded at mount showed empty days for tasks
+  // that exist and are visible in Month view (BUG-T03).
+  const visibleAnchor =
+    currentView === 'week'  ? weekStart :
+    currentView === 'month' ? currentMonth :
+    viewDay
+
+  useEffect(() => {
+    // Same month as `currentMonth` means the effect above already loaded a
+    // window that covers this anchor - skip so mount does not fire twice.
+    if (visibleAnchor.getFullYear() === currentMonth.getFullYear()
+        && visibleAnchor.getMonth() === currentMonth.getMonth()) return
+    // No window reset here: fetchTasksAround already no-ops when the requested
+    // range is inside what is loaded, so returning to a visited week is free.
+    fetchTasksAround(visibleAnchor)
+  }, [visibleAnchor, currentMonth, fetchTasksAround])
 
   useEffect(() => {
     const handleRefresh = () => {
       fetchedWindowRef.current = { start: null, end: null }
-      fetchTasksForMonth(currentMonth)
+      fetchTasksAround(currentMonth)
     }
     window.addEventListener('calendar:refresh', handleRefresh)
     return () => window.removeEventListener('calendar:refresh', handleRefresh)
-  }, [currentMonth, fetchTasksForMonth])
+  }, [currentMonth, fetchTasksAround])
 
   const navigate = useCallback((direction, unit) => {
     if (unit === 'week') {
@@ -284,9 +305,9 @@ export function useTasksCalendar() {
     } catch (err) {
       console.error('[Calendar] Failed to delete task:', err)
       fetchedWindowRef.current = { start: null, end: null }
-      fetchTasksForMonth(currentMonth)
+      fetchTasksAround(currentMonth)
     }
-  }, [currentMonth, fetchTasksForMonth])
+  }, [currentMonth, fetchTasksAround])
 
   // â”€â”€ Update â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
@@ -322,9 +343,9 @@ export function useTasksCalendar() {
     } catch (err) {
       console.error('[Calendar] Failed to update task:', err)
       fetchedWindowRef.current = { start: null, end: null }
-      fetchTasksForMonth(currentMonth)
+      fetchTasksAround(currentMonth)
     }
-  }, [currentMonth, fetchTasksForMonth])
+  }, [currentMonth, fetchTasksAround])
 
   // â”€â”€ Status update (board drag) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 

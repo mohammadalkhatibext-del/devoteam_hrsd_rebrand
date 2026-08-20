@@ -6,14 +6,14 @@ import ChatMessages from '@/components/chat/ChatMessages'
 import ChatInput from '@/components/chat/ChatInput'
 import SpeechErrorBanner from '@/components/chat/SpeechErrorBanner'
 import DocumentSplitPane from '@/components/consultation/DocumentSplitPane'
-import { extractOrchestratorAttachment, uploadRagDocument } from '@/services/api'
+import { extractOrchestratorAttachment } from '@/services/api'
 import { readAllChatThreads, subscribeChatHistory } from '@/services/chatHistory'
 import { useLanguage } from '@/context/LanguageContext'
 import { useAuth } from '@/context/AuthContext'
 import { hasDraggedFiles, splitSupportedDocumentFiles } from '@/utils/documentFiles'
+import { buildGreetingLine } from '@/utils/greeting'
 import { readPendingUploads, writePendingUploads } from '@/services/pendingUploads'
 import { createLocalDocId, registerLocalBlob, getLocalBlobUrl, getLocalBlobMeta, isLocalDocId } from '@/services/localBlobs'
-import { encodeDocumentId } from '@/utils/documentIds'
 import ErrorToast from '@/components/common/ErrorToast'
 import { useErrorToast } from '@/hooks/useErrorToast'
 import styles from '@/app/page.module.css'
@@ -21,11 +21,6 @@ import styles from '@/app/page.module.css'
 // Must match backend `_MAX_UPLOAD_BYTES` in orchestrator/router.py.
 const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024
 const MAX_ATTACHMENT_MB = MAX_ATTACHMENT_BYTES / (1024 * 1024)
-
-// Seeded / demo accounts are literally named "User", "User Two", etc. Showing
-// "Good afternoon, User" reads as an un-replaced placeholder, so treat these
-// generic names as "no name" and fall back to the plain greeting.
-const GENERIC_FIRST_NAMES = new Set(['user', 'admin', 'guest', 'test', 'demo'])
 
 export default function HomePage() {
   const { language, strings } = useLanguage()
@@ -100,13 +95,7 @@ export default function HomePage() {
   // Speech errors (mic permission denied, missing TTS voice) render via
   // the shared bottom-center <SpeechErrorBanner /> — see JSX below.
   const isWelcomeOnly = messages.length === 0 || (messages.length === 1 && messages[0].id === 'welcome')
-  const greeting = getTimeGreeting(language)
-  // Personal address: "Good morning, Omar" / "صباح الخير، عمر".
-  const rawFirstName = String(username || '').trim().split(/\s+/)[0] || ''
-  const firstName = rawFirstName && !GENERIC_FIRST_NAMES.has(rawFirstName.toLowerCase()) ? rawFirstName : ''
-  const greetingLine = firstName
-    ? `${greeting}${language === 'ar' ? '،' : ','} ${firstName}`
-    : greeting
+  const greetingLine = buildGreetingLine(language, username)
   const titleThreadId = activeThreadId || routeThreadId
   const storedTitle = resolveStoredTitle(chatThreads, titleThreadId)
   const conversationTitle = storedTitle || deriveConversationTitle(messages, strings.assistantConversationTitle)
@@ -156,7 +145,11 @@ export default function HomePage() {
         name: file.name,
         progress: 100,
         status: 'error',
-        errorMessage: language === 'ar' ? 'نوع الملف غير مدعوم' : 'Unsupported file type',
+        // Name the accepted formats — a bare "Unsupported file type" leaves the
+        // user guessing what to convert to.
+        errorMessage: language === 'ar'
+          ? 'نوع الملف غير مدعوم. يرجى رفع ملف PDF أو DOCX.'
+          : 'Unsupported file type. Please upload PDF or DOCX.',
       })),
     ])
   }, [language])
@@ -200,12 +193,13 @@ export default function HomePage() {
       startProgress(uploadId)
 
       try {
-        const [extractResult, ragResult] = await Promise.all([
-          extractOrchestratorAttachment(file),
-          uploadRagDocument(file, 'private'),
-        ])
-        const rawDocumentId = ragResult?.document_id || ragResult?.documentId || null
-        const encodedDocumentId = encodeDocumentId(rawDocumentId)
+        // Extract text for in-chat context ONLY. US-09: a document dropped on
+        // the assistant is one-off context for this conversation and must NOT
+        // enter the RAG knowledge base — no chunking, no embedding, and nothing
+        // showing up later under Consultation Agent → My Documents. The preview
+        // is served from the local blob registered above, so the file never
+        // needs a server-side document id.
+        const extractResult = await extractOrchestratorAttachment(file)
         stopProgress(uploadId)
         setUploads((prev) => prev.map((item) => (
           item.id === uploadId
@@ -215,8 +209,8 @@ export default function HomePage() {
                 status: 'done',
                 text: extractResult?.text || '',
                 filename: file.name,
-                documentId: encodedDocumentId,
-                documentIdRaw: rawDocumentId,
+                documentId: null,
+                documentIdRaw: null,
               }
             : item
         )))
@@ -429,13 +423,17 @@ export default function HomePage() {
             className={styles.topBarLogo}
           />
         </Link>
+        {/* h1, not h2: this and .welcomeTitle are mutually exclusive, so the page
+            carries exactly one top-level heading either way. As an h2 it left
+            the page with no h1 at all for the whole of a conversation, which is
+            what a screen reader walks the outline by (BUG-U06). */}
         {!isWelcomeOnly && (
-          <h2 className={`${styles.conversationTitle} anim-enter-soft`}>
+          <h1 className={`${styles.conversationTitle} anim-enter-soft`}>
             {/* Plain text — AnimatedWordText replayed its delete/type animation
                 on every chat switch (and sometimes mid-session when the title
                 backfilled from async generation), which felt like a UI glitch. */}
             <span>{conversationTitle}</span>
-          </h2>
+          </h1>
         )}
       </div>
 
@@ -544,8 +542,13 @@ export default function HomePage() {
             </div>
           )}
 
-          <button
-            type="button"
+          {/* A <div>, not a <button>: this row contains its own interactive
+              controls (the filename opens a preview, the X removes the upload)
+              and a <button> may not contain another <button> — React warns and
+              the inner controls stop being reliably reachable by keyboard and
+              screen readers. Expand/collapse keeps full keyboard parity via the
+              role/tabIndex/onKeyDown below, applied only when it is clickable. */}
+          <div
             className={`${styles.uploadBar} ${hasMoreUploads ? styles.uploadBarClickable : ''} ${showUploadsPanel ? styles.uploadBarOpen : ''}`}
             onClick={() => {
               if (hasMoreUploads) setShowUploadsPanel((prev) => !prev)
@@ -595,9 +598,25 @@ export default function HomePage() {
             {hasMoreUploads && (
               <>
                 <span className={styles.uploadBarCount}>+{uploads.length - 1}</span>
-                <i
-                  className={`fas ${showUploadsPanel ? 'fa-chevron-down' : 'fa-chevron-right'} ${styles.uploadBarChevron}`}
-                />
+                {/* The whole row stays clickable for the mouse; this is the
+                    keyboard/screen-reader handle for the same toggle. */}
+                <button
+                  type="button"
+                  className={styles.uploadBarChevronBtn}
+                  aria-expanded={showUploadsPanel}
+                  aria-label={showUploadsPanel
+                    ? (language === 'ar' ? 'إخفاء الملفات الأخرى' : 'Hide other files')
+                    : (language === 'ar' ? 'إظهار الملفات الأخرى' : 'Show other files')}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setShowUploadsPanel((prev) => !prev)
+                  }}
+                >
+                  <i
+                    className={`fas ${showUploadsPanel ? 'fa-chevron-down' : 'fa-chevron-right'} ${styles.uploadBarChevron}`}
+                    aria-hidden="true"
+                  />
+                </button>
               </>
             )}
 
@@ -626,7 +645,7 @@ export default function HomePage() {
                 style={{ width: `${latestUpload.progress}%` }}
               />
             </div>
-          </button>
+          </div>
         </div>
       )}
 
@@ -645,6 +664,11 @@ export default function HomePage() {
         placeholder={hasUploadingFiles
           ? (language === 'ar' ? 'جارٍ رفع الملف…' : 'Uploading file…')
           : strings.chatPlaceholder}
+        busyMessage={hasUploadingFiles
+          ? (language === 'ar'
+              ? 'يرجى الانتظار حتى يكتمل رفع الملف قبل الإرسال.'
+              : 'Please wait until the file finishes uploading before sending.')
+          : undefined}
         draftKey="draft:assistant"
         isListening={isListening}
         audioLevel={audioLevel}
@@ -671,18 +695,6 @@ export default function HomePage() {
     </div>
     </DocumentSplitPane>
   )
-}
-
-function getTimeGreeting(language) {
-  const h = new Date().getHours()
-  if (language === 'ar') {
-    if (h < 12) return 'صباح الخير'
-    if (h < 17) return 'مساء الخير'
-    return 'مساء الخير'
-  }
-  if (h < 12) return 'Good morning'
-  if (h < 17) return 'Good afternoon'
-  return 'Good evening'
 }
 
 function deriveConversationTitle(messages, fallback) {

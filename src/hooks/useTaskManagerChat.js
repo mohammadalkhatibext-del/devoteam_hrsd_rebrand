@@ -1,19 +1,23 @@
-import { useState, useCallback, useRef, useEffect } from 'react'
+import { useState, useCallback, useMemo, useRef, useEffect } from 'react'
 import { streamTaskManagerMessage, getChatThread } from '@/services/api'
 import { useLanguage } from '@/context/LanguageContext'
 import { localizeError } from '@/utils/errorMessages'
+import { parseBackendDate } from '@/utils/backendDates'
 import { generateThreadId, readChatThread, writeChatThread, updateChatThreadMeta } from '@/services/chatHistory'
 import { triggerTitleGeneration } from '@/services/chatTitleGenerator'
 
 const STREAMING_ID = '__sched_streaming__'
+const WELCOME_ID = 'welcome'
 
-function buildWelcome(isArabic) {
+function buildWelcome() {
+  // Content is intentionally empty: the live text is resolved at render time
+  // from the language context (see `localizedMessages` below). Baking the
+  // string in here froze whichever language was active at mount, and a thread
+  // restored from localStorage replayed that frozen copy for ever.
   return {
-    id: 'welcome',
+    id: WELCOME_ID,
     role: 'agent',
-    content: isArabic
-      ? 'مرحباً! أنا مساعدك لإدارة مهامي. يمكنني مساعدتك في إنشاء المهام وتتبعها وتحديثها وإكمالها. كيف يمكنني مساعدتك؟'
-      : "Hello! I'm your tasks assistant. I can help you create, track, update, and complete your tasks. How can I help you?",
+    content: '',
     timestamp: new Date(),
   }
 }
@@ -26,7 +30,7 @@ function buildWelcome(isArabic) {
  * Interface: { messages, sendMessage, isLoading, clearMessages }
  */
 export function useTaskManagerChat({ threadId: initialThreadId = null } = {}) {
-  const { isArabic } = useLanguage()
+  const { isArabic, strings } = useLanguage()
 
   const activeThreadIdRef = useRef(initialThreadId)
   const isLoadingThreadRef = useRef(!!initialThreadId)
@@ -34,9 +38,11 @@ export function useTaskManagerChat({ threadId: initialThreadId = null } = {}) {
   const idCounter = useRef(1)
   // Holds the AbortController for the in-flight stream so stop() can cancel it.
   const abortRef = useRef(null)
+  // True from the moment a turn starts until it settles — see runTurn.
+  const inFlightRef = useRef(false)
 
   const [messages, setMessages] = useState(() => {
-    if (!initialThreadId) return [buildWelcome(isArabic)]
+    if (!initialThreadId) return [buildWelcome()]
     const saved = readChatThread(initialThreadId)
     const last = saved[saved.length - 1]
     const complete = saved.length > 0 && (last?.role === 'agent' || last?.role === 'assistant')
@@ -47,7 +53,7 @@ export function useTaskManagerChat({ threadId: initialThreadId = null } = {}) {
       }, 1)
       return saved
     }
-    return [buildWelcome(isArabic)]
+    return [buildWelcome()]
   })
 
   const [isLoading, setIsLoading] = useState(false)
@@ -74,7 +80,7 @@ export function useTaskManagerChat({ threadId: initialThreadId = null } = {}) {
 
     if (!initialThreadId) {
       idCounter.current = 1
-      setMessages([buildWelcome(isArabic)])
+      setMessages([buildWelcome()])
       return
     }
 
@@ -93,7 +99,7 @@ export function useTaskManagerChat({ threadId: initialThreadId = null } = {}) {
 
     // Empty OR last message is from user (stream was cut off) — try backend.
     let cancelled = false
-    setMessages([buildWelcome(isArabic)])
+    setMessages([buildWelcome()])
     ;(async () => {
       try {
         const detail = await getChatThread(initialThreadId)
@@ -120,7 +126,7 @@ export function useTaskManagerChat({ threadId: initialThreadId = null } = {}) {
               id: idx + 1,
               role: m.role === 'assistant' ? 'agent' : m.role,
               content: m.content,
-              timestamp: m.created_at ? new Date(m.created_at) : new Date(),
+              timestamp: parseBackendDate(m.created_at),
             }))
           idCounter.current = hydrated.length
           setMessages(hydrated)
@@ -143,6 +149,13 @@ export function useTaskManagerChat({ threadId: initialThreadId = null } = {}) {
   // Streams one task-manager turn on top of `baseMessages`. Shared by
   // sendMessage (base = current thread) and regenerate (base minus last reply).
   const runTurn = useCallback(async (trimmed, baseMessages) => {
+    // Synchronous re-entrancy guard. `isLoading` is React state, so it does not
+    // flip until the next render: three Send clicks (or two fast Enters) inside
+    // one tick all passed the isLoading check and opened three concurrent
+    // streams against the same thread — each one a full billed completion, and
+    // invisible in the UI because the transcript still showed one turn
+    // (BUG-U02). A ref updates immediately, so the second call returns here.
+    if (inFlightRef.current) return
     const isFirstMessage = !baseMessages.some(m => m.role === 'user')
 
     if (!activeThreadIdRef.current) {
@@ -162,6 +175,7 @@ export function useTaskManagerChat({ threadId: initialThreadId = null } = {}) {
       streaming: true,
     }
     setMessages([...baseMessages, userMsg, streamingMsg])
+    inFlightRef.current = true
     setIsLoading(true)
 
     const controller = new AbortController()
@@ -183,6 +197,7 @@ export function useTaskManagerChat({ threadId: initialThreadId = null } = {}) {
         setMessages(prev => prev.map(m =>
           m.id === STREAMING_ID ? { ...m, id: finalId, streaming: false } : m
         ))
+        inFlightRef.current = false
         setIsLoading(false)
 
         // Notify the calendar view that the agent may have mutated Outlook.
@@ -204,12 +219,15 @@ export function useTaskManagerChat({ threadId: initialThreadId = null } = {}) {
             ? { ...m, id: nextId(), content: `⚠️ ${localizeError(errMsg, isArabic)}`, streaming: false }
             : m
         ))
+        inFlightRef.current = false
         setIsLoading(false)
       },
       undefined,
       { signal: controller.signal },
     )
-  }, [])
+    // isArabic is read by localizeError in the error branch above, so the
+    // callback has to be rebuilt when the language changes.
+  }, [isArabic])
 
   const sendMessage = useCallback(async (text) => {
     const trimmed = text.trim()
@@ -217,22 +235,28 @@ export function useTaskManagerChat({ threadId: initialThreadId = null } = {}) {
     await runTurn(trimmed, messages.filter(m => m.id !== STREAMING_ID))
   }, [messages, runTurn])
 
-  // Abort the in-flight stream, keeping whatever text already arrived. An empty
-  // placeholder (no tokens yet) is dropped so the thread isn't left with a blank
-  // agent bubble.
+  // Abort the in-flight stream, keeping whatever text already arrived.
+  //
+  // Unlike the orchestrator, this backend has no token-level stream: it runs
+  // the whole graph and emits the finished reply as a single frame. Stop is
+  // therefore only reachable *before* any text exists, and dropping the
+  // placeholder there left the user with a bare user message and no sign of
+  // what happened. Leave a stopped notice instead — it is the last agent
+  // bubble, so ChatMessages offers Retry on it.
   const stop = useCallback(() => {
     abortRef.current?.abort()
     abortRef.current = null
+    inFlightRef.current = false
     setIsLoading(false)
     setMessages(prev => {
       const streaming = prev.find(m => m.id === STREAMING_ID)
       if (!streaming) return prev
-      if (String(streaming.content || '').trim()) {
-        return prev.map(m => m.id === STREAMING_ID ? { ...m, id: nextId(), streaming: false } : m)
-      }
-      return prev.filter(m => m.id !== STREAMING_ID)
+      const partial = String(streaming.content || '').trim()
+      return prev.map(m => m.id === STREAMING_ID
+        ? { ...m, id: nextId(), streaming: false, content: partial || strings.chatStopped, stopped: !partial }
+        : m)
     })
-  }, [])
+  }, [strings])
 
   // Re-run the LLM on the most recent user turn, replacing the current reply.
   const regenerate = useCallback(() => {
@@ -250,8 +274,8 @@ export function useTaskManagerChat({ threadId: initialThreadId = null } = {}) {
     chatIdRef.current = null
     setActiveThreadId(null)
     idCounter.current = 1
-    setMessages([buildWelcome(isArabic)])
-  }, [isArabic])
+    setMessages([buildWelcome()])
+  }, [])
 
   // Persist to localStorage whenever messages change (requires an active thread).
   // Never persist the in-progress streaming placeholder.
@@ -266,5 +290,23 @@ export function useTaskManagerChat({ threadId: initialThreadId = null } = {}) {
     writeChatThread(threadId, stable, { agentId: 'task-manager' })
   }, [messages])
 
-  return { messages, sendMessage, isLoading, clearMessages, threadId: activeThreadId, stop, regenerate }
+  // The welcome bubble is UI chrome rather than conversation content, so it
+  // follows the active language even when the stored thread predates the
+  // current selection.
+  const localizedMessages = useMemo(
+    () => messages.map(m => (
+      m.id === WELCOME_ID ? { ...m, content: strings.tasksChatWelcome } : m
+    )),
+    [messages, strings],
+  )
+
+  return {
+    messages: localizedMessages,
+    sendMessage,
+    isLoading,
+    clearMessages,
+    threadId: activeThreadId,
+    stop,
+    regenerate,
+  }
 }

@@ -281,24 +281,118 @@ export function updateChatThreadMeta(threadId, patch = {}) {
   // First-turn title generation can complete before the first message write
   // lands in localStorage. Create a lightweight placeholder so metadata isn't
   // dropped; the subsequent writeChatThread call will merge real messages.
+  //
+  // `agentId` MUST come from the caller. It used to default to the threadId,
+  // which meant renaming or pinning a thread that existed only in the backend
+  // wrote a record whose agentId was a thread id. The sidebar buckets rows into
+  // workspace modes by agentId, so the row matched no mode and vanished from
+  // every list — the rename read as a delete (BUG-N02). With no agentId to hand,
+  // leaving it blank is the safe failure: an unbucketed record is recoverable on
+  // the next backend sync, a wrong one is not.
   const base = existing
     ? normalizeThreadRecord(threadId, existing)
-    : normalizeThreadRecord(threadId, {
-      agentId: threadId,
+    : {
+      agentId: '',
       messages: [],
       title: '',
       pinned: false,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-    })
+    }
 
   allThreads[threadId] = {
     ...base,
+    ...(typeof patch.agentId === 'string' && patch.agentId ? { agentId: patch.agentId } : {}),
     ...(typeof patch.title === 'string' ? { title: patch.title } : {}),
     ...(typeof patch.pinned === 'boolean' ? { pinned: patch.pinned } : {}),
   }
 
   saveAllThreads(allThreads)
+}
+
+/**
+ * Fill in title/agentId for threads the backend knows about but localStorage
+ * does not — without touching anything already stored locally.
+ *
+ * Opening a backend-only conversation used to destroy its generated title: the
+ * chat hook's writeChatThread created the first local record, that record had
+ * no title, and the sidebar fell back to rendering the raw first user message
+ * (BUG-N04). Seeding from the thread list before any hook writes means the
+ * title is already there for writeChatThread to preserve.
+ *
+ * Only ever adds; a locally-set title (a user rename) always wins. Batched into
+ * a single write because this runs over the caller's whole thread list.
+ *
+ * @param {Array<{chat_id: string, title?: string, agentId?: string}>} threads
+ * @returns {number} how many records were touched
+ */
+export function seedBackendThreadMeta(threads) {
+  if (!canUseStorage() || !Array.isArray(threads) || threads.length === 0) return 0
+
+  const allThreads = readAllChatThreads()
+  let touched = 0
+
+  for (const thread of threads) {
+    const threadId = thread?.chat_id
+    if (!threadId) continue
+
+    const existing = allThreads[threadId]
+    const base = existing ? normalizeThreadRecord(threadId, existing) : null
+
+    const needsTitle = thread.title && !base?.title
+    const needsAgentId = thread.agentId && !base?.agentId
+
+    // A thread the backend knows about with nothing stored locally still needs a
+    // record, even when there is no title or agent to fill in — otherwise it is
+    // invisible on a fresh profile.
+    if (base && !needsTitle && !needsAgentId) continue
+    if (!base && !thread.title && !thread.agentId && !thread.messageCount) continue
+
+    allThreads[threadId] = base
+      ? {
+        ...base,
+        ...(needsTitle ? { title: thread.title } : {}),
+        ...(needsAgentId ? { agentId: thread.agentId } : {}),
+      }
+      : newSeededRecord(thread)
+    touched += 1
+  }
+
+  if (touched) saveAllThreads(allThreads)
+  return touched
+}
+
+/**
+ * A record for a thread that exists only on the server.
+ *
+ * Two details are load-bearing, and getting either wrong hides the thread or
+ * scrambles the sidebar:
+ *
+ * 1. A placeholder message. The sidebar drops any thread whose visible message
+ *    list is empty, so a record with `messages: []` renders nowhere — on a
+ *    cleared profile that meant a full backend history displaying as no history
+ *    at all (BUG-N14). The placeholder is replaced by the real messages the
+ *    moment the conversation is opened.
+ * 2. Timestamps derived from last_message_at, never `now`. The sidebar orders by
+ *    updatedAt and re-syncs on every navigation, so a `now` fallback would
+ *    re-stamp the record and jump the thread to the top on each visit.
+ */
+function newSeededRecord(thread) {
+  const ts = thread.lastMessageAt || '1970-01-01T00:00:00.000Z'
+  const title = thread.title || ''
+  return {
+    agentId: thread.agentId || '',
+    title,
+    pinned: false,
+    createdAt: ts,
+    updatedAt: ts,
+    messages: [{
+      id: `backend_${thread.chat_id}`,
+      role: 'user',
+      content: title || '(conversation)',
+      timestamp: ts,
+    }],
+  }
 }
 
 export function deleteChatThread(threadId) {

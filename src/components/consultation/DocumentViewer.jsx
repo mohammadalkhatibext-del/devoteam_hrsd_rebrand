@@ -94,9 +94,15 @@ async function countPdfPages(blobUrl) {
  *     sandboxed (no `allow-*` tokens) so the embedded HTML is strictly
  *     read-only — no scripts, forms, or top-level navigation can run.
  */
+// Viewer zoom range, per US-10.
+const ZOOM_MIN = 50
+const ZOOM_MAX = 200
+const ZOOM_STEP = 15
+const ZOOM_DEFAULT = 100
+
 export default function DocumentViewer({ doc, onClose }) {
   const { isArabic } = useLanguage()
-  const [zoom, setZoom] = useState(100)
+  const [zoom, setZoom] = useState(ZOOM_DEFAULT)
   const [currentPage, setCurrentPage] = useState(doc?.pageNumber || 1)
   const [blobUrl, setBlobUrl] = useState(null)
   const [loadState, setLoadState] = useState('loading') // 'loading' | 'ready' | 'error' | 'gone'
@@ -194,9 +200,11 @@ export default function DocumentViewer({ doc, onClose }) {
   // All toolbar handlers swallow propagation so a stray bubble-up can't reach
   // an ancestor click listener (e.g. modal overlay close, sidebar New Chat
   // hidden under the route viewport from App's optical-centering shift, etc.)
-  const handleZoomIn  = useCallback((e) => { e?.stopPropagation?.(); setZoom(z => Math.min(200, z + 15)) }, [])
-  const handleZoomOut = useCallback((e) => { e?.stopPropagation?.(); setZoom(z => Math.max(40, z - 15)) }, [])
-  const handleZoomFit = useCallback((e) => { e?.stopPropagation?.(); setZoom(100) }, [])
+  // US-10 specifies a 50%–200% range; the floor was 40%, one step past spec
+  // (BUG-C08). Named so the clamp and the button's disabled test cannot drift.
+  const handleZoomIn  = useCallback((e) => { e?.stopPropagation?.(); setZoom(z => Math.min(ZOOM_MAX, z + ZOOM_STEP)) }, [])
+  const handleZoomOut = useCallback((e) => { e?.stopPropagation?.(); setZoom(z => Math.max(ZOOM_MIN, z - ZOOM_STEP)) }, [])
+  const handleZoomFit = useCallback((e) => { e?.stopPropagation?.(); setZoom(ZOOM_DEFAULT) }, [])
 
   const handlePrevPage = useCallback((e) => {
     e?.stopPropagation?.()
@@ -404,7 +412,7 @@ export default function DocumentViewer({ doc, onClose }) {
             onClick={handleZoomOut}
             title="Zoom out"
             aria-label="Zoom out"
-            disabled={loadState !== 'ready' || zoom <= 40}
+            disabled={loadState !== 'ready' || zoom <= ZOOM_MIN}
           >
             <i className="fas fa-magnifying-glass-minus" aria-hidden="true" />
           </button>
@@ -415,7 +423,7 @@ export default function DocumentViewer({ doc, onClose }) {
             onClick={handleZoomIn}
             title="Zoom in"
             aria-label="Zoom in"
-            disabled={loadState !== 'ready' || zoom >= 200}
+            disabled={loadState !== 'ready' || zoom >= ZOOM_MAX}
           >
             <i className="fas fa-magnifying-glass-plus" aria-hidden="true" />
           </button>

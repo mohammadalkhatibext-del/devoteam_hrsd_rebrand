@@ -78,6 +78,29 @@ const MD_SHORTCUTS = {
   '### ': 'h3',
 }
 
+// Longest trigger first so "### " is tested before "# " and "[ ] " before "[] ".
+const MD_SHORTCUT_ENTRIES = Object.entries(MD_SHORTCUTS)
+  .sort((a, b) => b[0].length - a[0].length)
+
+/**
+ * Detect a markdown shortcut typed at the start of a block.
+ *
+ * Requiring the caret to sit exactly at the end of the trigger is what keeps
+ * this to a start-of-line gesture: it fires for "- " typed into an empty block
+ * and for "- " typed in front of existing text, but never for a "- " that
+ * appears mid-sentence or arrives by paste.
+ *
+ * Returns { type, rest } where `rest` is the line with the trigger consumed.
+ */
+function detectMdShortcut(value, caret) {
+  for (const [trigger, type] of MD_SHORTCUT_ENTRIES) {
+    if (value.startsWith(trigger) && caret === trigger.length) {
+      return { type, rest: value.slice(trigger.length) }
+    }
+  }
+  return null
+}
+
 /* ── Time helpers ──────────────────────────────────────── */
 
 function to12Hour(t24) {
@@ -210,12 +233,17 @@ function BlockLine({
     const val = e.target.value
     autoGrow(e.target)
 
-    // Markdown shortcut: only when a paragraph block has just received
-    // exactly the trigger string. Anything more (e.g. "- abc") stays as text.
-    if (block.type === 'paragraph' && Object.prototype.hasOwnProperty.call(MD_SHORTCUTS, val)) {
-      onUpdate(block.id, { type: MD_SHORTCUTS[val], content: '' })
-      setSlashQuery(null)
-      return
+    // Markdown shortcut: the trigger is consumed and the block changes type,
+    // keeping whatever text followed it. Matching the whole value exactly (the
+    // previous rule) meant the shortcut only ever fired on a completely empty
+    // block and silently did nothing otherwise.
+    if (block.type === 'paragraph') {
+      const md = detectMdShortcut(val, e.target.selectionStart)
+      if (md) {
+        onUpdate(block.id, { type: md.type, content: md.rest })
+        setSlashQuery(null)
+        return
+      }
     }
 
     onUpdate(block.id, { content: val })

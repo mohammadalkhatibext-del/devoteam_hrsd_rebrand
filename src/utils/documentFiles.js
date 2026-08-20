@@ -5,6 +5,11 @@ const SUPPORTED_DOCUMENT_MIME_TYPES = new Set([
 
 const SUPPORTED_DOCUMENT_EXTENSIONS = ['.pdf', '.docx']
 
+// The `accept` filter for every <input type="file"> in the app. Derived from the
+// list above so the picker can never offer a type the validator rejects — the
+// composer used to advertise .txt/.doc/.md and then refuse them on selection.
+export const SUPPORTED_DOCUMENT_ACCEPT = SUPPORTED_DOCUMENT_EXTENSIONS.join(',')
+
 export function isSupportedDocumentFile(file) {
   if (!file || typeof file !== 'object') return false
   const fileName = String(file.name || '').toLowerCase()

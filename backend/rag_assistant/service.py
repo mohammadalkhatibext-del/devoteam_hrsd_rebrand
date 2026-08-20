@@ -21,6 +21,7 @@ import logging
 import os
 from typing import Any
 
+from auth.scopes import is_ceo, is_ceo_scope
 from db.pool import execute, fetchall, fetchone
 from chunker.embed import get_cohere_client
 from chunker.ingest import ingest_rag_document, queue_rag_document
@@ -139,7 +140,7 @@ async def list_my_documents(
     # Ministers see ALL minister-scope docs; non-ministers see only their own uploads.
     minister_clause = (
         "scope = 'minister'"
-        if user_role == "minister"
+        if is_ceo(user_role)
         else "scope = 'minister' AND uploaded_by = :user_id"
     )
 
@@ -175,7 +176,7 @@ async def list_my_documents(
         is_owner = row["uploaded_by"] == user_id
         # Ministers can delete any minister-scope document, including those
         # uploaded by other users. Everyone else can only delete their own.
-        can_delete = is_owner or (user_role == "minister" and row["scope"] == "minister")
+        can_delete = is_owner or (is_ceo(user_role) and is_ceo_scope(row["scope"]))
         entry = {
             "filename": row["original_filename"],
             "document_id": encode_doc_id(row["storage_path"]),

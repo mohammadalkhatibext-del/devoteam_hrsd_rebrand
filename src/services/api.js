@@ -129,6 +129,10 @@ export function streamServiceErrorMessage(url, kind /* 'network' | number */) {
   const lang = currentLang()
   const service = serviceNameFromUrl(url, lang)
   if (kind === 'network') return networkUnreachableMessage(service, lang)
+  // Recognised by status, not by sniffing the body: a 429 body varies by
+  // provider and the quota case must never fall through to the generic card
+  // (BUG-C07). localizeError maps this marker to the "limit reached" copy.
+  if (kind === 429) return 'rate_limit'
   if (typeof kind === 'number' && kind >= 500) return serviceDownMessage(service, lang)
   return null
 }
@@ -236,13 +240,77 @@ export async function deleteAgent(agentId) {
  * @param {(error: string) => void}     onError   — called for {error} events or read failures
  * @param {(status: string) => void}    [onStatus] — optional, called for {status} events
  */
-async function _readSseStream(reader, onToken, onDone, onError, onStatus, url) {
+// ── Client-side stall guards for streamed turns ──────────────────────────────
+// A request that never settles used to lock the composer indefinitely: no
+// timeout notice, no retry, no way back except a page reload. Two windows,
+// because the failure modes are different — the server may never answer at
+// all, or it may open the stream and then go quiet mid-generation.
+const STREAM_CONNECT_TIMEOUT_MS = 30_000
+const STREAM_IDLE_TIMEOUT_MS    = 30_000
+
+/**
+ * Wraps the caller's abort signal with stall timeouts.
+ *
+ * The returned signal aborts either when the caller aborts (Stop button) or
+ * when a window elapses. `state.timedOut` tells the two apart afterwards — an
+ * abort is a deliberate cancellation and must stay silent, a timeout must
+ * surface an error the user can retry from.
+ *
+ * @param {AbortSignal} [callerSignal]
+ */
+function createStreamStallGuard(callerSignal) {
+  const controller = new AbortController()
+  const state = { timedOut: false }
+  let timer = null
+
+  const arm = (ms) => {
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(() => {
+      state.timedOut = true
+      controller.abort()
+    }, ms)
+  }
+
+  const forwardAbort = () => controller.abort()
+  if (callerSignal) {
+    if (callerSignal.aborted) controller.abort()
+    else callerSignal.addEventListener('abort', forwardAbort, { once: true })
+  }
+
+  arm(STREAM_CONNECT_TIMEOUT_MS)
+
+  return {
+    signal: controller.signal,
+    state,
+    // Called on every chunk read — the stream is alive, restart the clock.
+    onActivity: () => arm(STREAM_IDLE_TIMEOUT_MS),
+    cleanup: () => {
+      if (timer) { clearTimeout(timer); timer = null }
+      callerSignal?.removeEventListener?.('abort', forwardAbort)
+    },
+  }
+}
+
+// Canonical marker string; localizeError() maps it to the user-facing copy.
+const STREAM_TIMEOUT_ERROR = 'The request timed out.'
+
+async function _readSseStream(reader, onToken, onDone, onError, onStatus, url, onActivity) {
   const decoder = new TextDecoder()
   let buffer = ''
+  // A well-behaved stream always ends on a `done` or `error` frame. If it
+  // closes without either — a 200 whose body isn't valid SSE, a proxy that
+  // truncates, a backend that dies mid-generation — nobody ever settles the
+  // turn, and the caller is left with a blank bubble spinning forever.
+  // Tracking this lets us fail the turn explicitly at EOF instead.
+  let settled = false
+  const settleDone  = (event) => { settled = true; onDone(event) }
+  const settleError = (msg)   => { settled = true; onError(msg) }
   try {
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
+      // Any byte counts as liveness — resets the caller's idle timeout.
+      onActivity?.()
       buffer += decoder.decode(value, { stream: true })
       const lines = buffer.split('\n')
       buffer = lines.pop()
@@ -257,23 +325,31 @@ async function _readSseStream(reader, onToken, onDone, onError, onStatus, url) {
           } else if (event.status) {
             onStatus?.(event.status)
           } else if (event.done) {
-            onDone(event)
+            settleDone(event)
           } else if (event.error) {
             // Log the raw payload for debugging, show a clean localized message.
             if (typeof console !== 'undefined') console.error('[sse] backend error:', event.error)
-            onError(friendlyStreamError(event.error, url))
+            settleError(friendlyStreamError(event.error, url))
           }
         } catch {
           // ignore malformed SSE lines
         }
       }
     }
+    if (!settled) {
+      // Reached EOF with no terminal frame. "malformed" is the marker
+      // localizeError() maps to "Could not process response. Please rephrase."
+      if (typeof console !== 'undefined') {
+        console.error('[sse] stream closed without a done/error frame:', url)
+      }
+      settleError('Stream ended without a complete reply (malformed response).')
+    }
   } catch (err) {
     // A client-initiated abort (Stop button) surfaces here as an AbortError.
     // It's an intentional cancellation, not a failure — swallow it silently so
     // the hook keeps whatever partial text already streamed in.
     if (err?.name === 'AbortError') return
-    onError(friendlyStreamError(err.message, url))
+    settleError(friendlyStreamError(err.message, url))
   }
 }
 
@@ -641,20 +717,26 @@ export async function streamOrchestratorMessage(
   { signal } = {},
 ) {
   const url = `${BASE}/orchestrator/chat/stream`
+  const guard = createStreamStallGuard(signal)
   let res
   try {
     res = await fetch(url, {
       method: 'POST',
       headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ message, chat_id: chatId, history, attachments }),
-      signal,
+      signal: guard.signal,
     })
   } catch (err) {
+    guard.cleanup()
+    // Order matters: a stall aborts the request too, so check for it before
+    // treating the AbortError as a user-initiated Stop.
+    if (guard.state.timedOut) { onError(STREAM_TIMEOUT_ERROR); return }
     if (err?.name === 'AbortError') return
     onError(streamServiceErrorMessage(url, 'network'))
     return
   }
   if (!res.ok) {
+    guard.cleanup()
     const errBody = await res.json().catch(() => ({ detail: res.statusText }))
     const friendly = streamServiceErrorMessage(res.url, res.status)
     onError(friendly ?? errBody.detail ?? `HTTP ${res.status}`)
@@ -672,7 +754,12 @@ export async function streamOrchestratorMessage(
     onError,
     onStatus,
     url,
+    guard.onActivity,
   )
+  guard.cleanup()
+  // An idle stall surfaces inside the reader as an AbortError, which it
+  // deliberately swallows (it cannot tell Stop from a stall). Report it here.
+  if (guard.state.timedOut) onError(STREAM_TIMEOUT_ERROR)
 }
 
 /**
@@ -781,6 +868,28 @@ export async function getChatThread(chatId) {
   const res = await fetch(`${BASE}/chat-history/threads/${encodeURIComponent(chatId)}`, {
     headers: authHeaders(),
   })
+  return handleResponse(res)
+}
+
+/**
+ * Persist a thread rename server-side.
+ *
+ * Renames used to be written to localStorage only, so the new title was invisible
+ * on every other browser and device and disappeared with site data (BUG-N01).
+ *
+ * @param {string} chatId
+ * @param {string} title
+ * @returns {Promise<object|null>} the updated thread summary, or null when the
+ *   thread has no backend rows yet (a local-only conversation — not an error).
+ */
+export async function renameChatThreadRemote(chatId, title) {
+  const res = await fetch(`${BASE}/chat-history/threads/${encodeURIComponent(chatId)}`, {
+    method: 'PATCH',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ title }),
+  })
+  // A thread that exists only in this browser has nothing to rename server-side.
+  if (res.status === 404) return null
   return handleResponse(res)
 }
 

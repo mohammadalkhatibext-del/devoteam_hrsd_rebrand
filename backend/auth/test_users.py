@@ -12,6 +12,7 @@ When SSO ships:
        this exact purpose.
 
 Mapping:
+
     username (also stored as users.sso_subject_id) → (user_id UUID, password)
 
 The user_id values match the rows seeded by

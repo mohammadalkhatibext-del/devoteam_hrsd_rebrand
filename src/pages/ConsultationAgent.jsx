@@ -12,6 +12,7 @@ import { useAuth } from '@/context/AuthContext'
 import ConsultationUploadModal from '@/components/consultation/ConsultationUploadModal'
 import MyDocumentsPanel from '@/components/consultation/MyDocumentsPanel'
 import { hasDraggedFiles } from '@/utils/documentFiles'
+import { buildGreetingLine } from '@/utils/greeting'
 import { notifyRagUpload } from '@/services/api'
 import { readPendingUploads, writePendingUploads } from '@/services/pendingUploads'
 import styles from '@/app/consultation-agent/page.module.css'
@@ -28,10 +29,6 @@ const RAG_STEPS = [
   { key: 'ragStepIndexing', pct: 90 },
   { key: 'ragStepReady', pct: 100 },
 ]
-
-// Mirror of Home's guard — demo accounts named "User" shouldn't surface as
-// "Good afternoon, User". Keep the two heroes' greeting treatment identical.
-const GENERIC_FIRST_NAMES = new Set(['user', 'admin', 'guest', 'test', 'demo'])
 
 /* -- Component ------------------------------------------------------ */
 
@@ -206,12 +203,7 @@ export default function ConsultationAgentPage() {
 
   const isWelcomeOnly = messages.length === 0 || (messages.length === 1 && messages[0].id === 'welcome')
 
-  const greeting = getTimeGreeting(language)
-  const rawFirstName = String(username || '').trim().split(/\s+/)[0] || ''
-  const firstName = rawFirstName && !GENERIC_FIRST_NAMES.has(rawFirstName.toLowerCase()) ? rawFirstName : ''
-  const greetingLine = firstName
-    ? `${greeting}${language === 'ar' ? '،' : ','} ${firstName}`
-    : greeting
+  const greetingLine = buildGreetingLine(language, username)
   const titleThreadId = activeThreadId || routeThreadId
   const storedTitle = resolveStoredTitle(chatThreads, titleThreadId)
   const conversationTitle = storedTitle || deriveConversationTitle(messages, strings.consultationConversationTitle)
@@ -521,10 +513,14 @@ export default function ConsultationAgentPage() {
             className={styles.topBarLogo}
           />
         </Link>
+        {/* h1, not h2: this and .welcomeTitle are mutually exclusive, so the page
+            carries exactly one top-level heading either way. As an h2 it left
+            the page with no h1 at all for the whole of a conversation, which is
+            what a screen reader walks the outline by (BUG-U06). */}
         {!isWelcomeOnly && (
-          <h2 className={`${styles.conversationTitle} anim-enter-soft`}>
+          <h1 className={`${styles.conversationTitle} anim-enter-soft`}>
             <span>{conversationTitle}</span>
-          </h2>
+          </h1>
         )}
 
         <div
@@ -730,18 +726,6 @@ export default function ConsultationAgentPage() {
 }
 
 /* -- Helpers ------------------------------------------------------ */
-
-function getTimeGreeting(language) {
-  const h = new Date().getHours()
-  if (language === 'ar') {
-    if (h < 12) return 'صباح الخير'
-    if (h < 17) return 'مساء الخير'
-    return 'مساء الخير'
-  }
-  if (h < 12) return 'Good morning'
-  if (h < 17) return 'Good afternoon'
-  return 'Good evening'
-}
 
 function encodeDocumentId(rawDocumentId) {
   if (!rawDocumentId) return null

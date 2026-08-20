@@ -28,7 +28,9 @@ logger = logging.getLogger(__name__)
 _TABLE_KBV = "knowledge_base_vectors"
 _TABLE_QUEUE = "ingest_queue"
 
-_SCOPE_MAP = {"public": "public", "private": "personal", "minister": "minister"}
+# "ceo" is the product name for the scope the database stores as "minister";
+# both spellings map onto the stored value so a rolling deploy is safe (BUG-C11).
+_SCOPE_MAP = {"public": "public", "private": "personal", "minister": "minister", "ceo": "minister"}
 
 
 # ─── Shared OCI helpers ───────────────────────────────────────────────────────

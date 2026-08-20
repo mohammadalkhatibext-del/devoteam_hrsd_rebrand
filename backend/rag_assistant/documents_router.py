@@ -25,6 +25,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from auth.dependencies import get_current_user
+from auth.scopes import CEO_SCOPE, STORED_CEO_SCOPE, is_ceo, is_ceo_scope, to_stored_scope
 from db.pool import execute, fetchone, get_db
 from rag_assistant import service
 
@@ -71,12 +72,16 @@ async def upload_document(
             detail="Only PDF and DOCX files are supported.",
         )
 
-    ALLOWED_SCOPES = {"public", "private", "minister"}
+    # "ceo" is the product name, "minister" the value already stored and already
+    # sent by the deployed client. Both are accepted; the stored spelling is what
+    # goes to the database, so no migration is needed (BUG-C11 — see auth/scopes).
+    ALLOWED_SCOPES = {"public", "private", CEO_SCOPE, STORED_CEO_SCOPE}
     if scope not in ALLOWED_SCOPES:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Invalid scope {scope!r}. Must be one of: {sorted(ALLOWED_SCOPES)}.",
         )
+    scope = to_stored_scope(scope)
 
     # Upload is open to any authenticated user — anyone can contribute documents
     # to the minister-scoped knowledge base, but only users with role='minister'
@@ -200,7 +205,7 @@ async def delete_document(
     if not exists:
         raise HTTPException(status_code=404, detail="Document not found.")
     is_owner = exists.get("uploaded_by") == user_id
-    minister_override = user_role == "minister" and exists.get("scope") == "minister"
+    minister_override = is_ceo(user_role) and is_ceo_scope(exists.get("scope"))
     if not is_owner and not minister_override:
         raise HTTPException(
             status_code=403,
@@ -453,11 +458,16 @@ async def serve_document_html(
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  body {{ font-family: Arial, sans-serif; max-width: 900px; margin: 40px auto; padding: 0 20px; color: #1f2a35; line-height: 1.7; }}
-  h1,h2,h3 {{ color: #14573A; }}
+  /* Devoteam palette. These are literals rather than CSS variables because the
+     preview is a standalone document served on its own, with none of the app's
+     stylesheets: --color-ink #3c3c3a, --color-teal #d6334a,
+     --color-sand-border #e2e1e1. The previous brand's green (#14573A and its
+     tints) survived the rebrand here (BUG-C06). */
+  body {{ font-family: Arial, sans-serif; max-width: 900px; margin: 40px auto; padding: 0 20px; color: #3c3c3a; line-height: 1.7; }}
+  h1,h2,h3 {{ color: #d6334a; }}
   table {{ border-collapse: collapse; width: 100%; margin: 1em 0; }}
-  th,td {{ border: 1px solid #cdd5d0; padding: 8px 12px; text-align: left; }}
-  th {{ background: #f0faf4; }}
+  th,td {{ border: 1px solid #e2e1e1; padding: 8px 12px; text-align: left; }}
+  th {{ background: #fdf1f3; }}
   /* Strict read-only: neutralise any editable / interactive elements. */
   [contenteditable], input, textarea, select, button {{
     pointer-events: none !important;

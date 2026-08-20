@@ -797,11 +797,42 @@ def update_task(
     return calendar_service.update_task(task_id, patch)
 
 
+# Store-level statuses that mean "no row was written". Shared with service.py,
+# which uses them to stop a success-shaped reply from reaching the user.
+_FAILED_WRITE_STATUSES = {"not_found", "no_changes", "error", "failed"}
+
+
+def _write_succeeded(result) -> bool:
+    """Return True only when a store write actually touched a row.
+
+    DBTaskStore reports a miss as ``updated``/``deleted`` False with
+    ``status: "not_found"``. Treating anything else as success is what let the
+    agent narrate deletions and status resets that never happened.
+    """
+    if not isinstance(result, dict):
+        return True
+    if result.get("error"):
+        return False
+    if str(result.get("status") or "").strip().lower() in _FAILED_WRITE_STATUSES:
+        return False
+    for key in ("updated", "deleted", "created"):
+        if key in result and not result[key]:
+            return False
+    return True
+
+
 @tool
 def complete_task(task_id: str):
     """Mark a single task as completed. Use when the user says a task is done or finished."""
     updated = calendar_service.update_task(task_id, {"status": "completed"})
-    return {"task_id": task_id, "status": "completed", "title": updated.get("title")}
+    if not _write_succeeded(updated):
+        return {"task_id": task_id, "updated": False, "status": "not_found"}
+    # A status-only patch carries no title back, and reporting "title": null
+    # invites the model to narrate the task by that null.
+    result = {"task_id": task_id, "updated": True, "status": "completed"}
+    if updated.get("title"):
+        result["title"] = updated["title"]
+    return result
 
 
 @tool
@@ -842,8 +873,11 @@ def bulk_complete_tasks(
         if not task_id:
             continue
         try:
-            calendar_service.update_task(task_id, {"status": "completed"})
-            completed.append({"task_id": task_id, "title": t.get("title")})
+            res = calendar_service.update_task(task_id, {"status": "completed"})
+            if _write_succeeded(res):
+                completed.append({"task_id": task_id, "title": t.get("title")})
+            else:
+                failed.append({"task_id": task_id, "error": "not_found"})
         except Exception as ex:
             failed.append({"task_id": task_id, "error": str(ex)})
 
@@ -895,8 +929,11 @@ def bulk_update_status(
         if not task_id:
             continue
         try:
-            calendar_service.update_task(task_id, {"status": status})
-            updated.append({"task_id": task_id, "title": t.get("title")})
+            res = calendar_service.update_task(task_id, {"status": status})
+            if _write_succeeded(res):
+                updated.append({"task_id": task_id, "title": t.get("title")})
+            else:
+                failed.append({"task_id": task_id, "error": "not_found"})
         except Exception as ex:
             failed.append({"task_id": task_id, "error": str(ex)})
 
@@ -938,8 +975,11 @@ def bulk_delete_tasks(
         if not task_id:
             continue
         try:
-            calendar_service.delete_task(task_id)
-            deleted.append({"task_id": task_id, "title": t.get("title")})
+            res = calendar_service.delete_task(task_id)
+            if _write_succeeded(res):
+                deleted.append({"task_id": task_id, "title": t.get("title")})
+            else:
+                failed.append({"task_id": task_id, "error": "not_found"})
         except Exception as ex:
             failed.append({"task_id": task_id, "error": str(ex)})
 
@@ -1223,7 +1263,7 @@ def _extract_tool_json(msg: str) -> dict | None:
 
 
 def llm_node(state: AgentState):
-    print("🤖 AI is thinking...")
+    print("  [Agent] AI is thinking...")
     chat = format_messages(state["messages"])
     response = llm.invoke(chat)
     return {"messages": [AIMessage(content=response.content.strip())]}
@@ -1231,8 +1271,9 @@ def llm_node(state: AgentState):
 
 def tool_node(state: AgentState):
     global _pending_confirmation
-    print("🛠️ Executing tool...")
+    print("  [Agent] Executing tool...")
     msg = state["messages"][-1].content
+    parsed = None
     try:
         parsed = _extract_tool_json(msg)
         if parsed is None:
@@ -1274,11 +1315,24 @@ def tool_node(state: AgentState):
                 serialized = str(result)
 
             return {"messages": [ToolMessage(content=serialized, tool_call_id=parsed["id"])]}
+
+        # Unknown tool name. Answering with a tool *result* rather than falling
+        # through to an empty update is what lets service.py see that nothing
+        # ran and refuse the model's success narration (BUG-T02).
+        print(f"  [Tool error] Unknown tool: {parsed.get('tool')!r}")
+        unknown = json.dumps(
+            {"status": "error", "error": f"Unknown tool: {parsed.get('tool')}"},
+            ensure_ascii=False,
+        )
+        return {"messages": [ToolMessage(content=unknown, tool_call_id=parsed["id"])]}
     except Exception as e:
         print(f"  [Tool error] {e}")
-        return {"messages": [AIMessage(content=f"Tool error: {e}")]}
-
-    return {}
+        # Report the failure as a tool result, not as an assistant message. As
+        # an AIMessage it bypassed the write-outcome check in service.py, so a
+        # delete that raised still came back to the user as a confirmed delete.
+        err_id = parsed.get("id") if isinstance(parsed, dict) else None
+        payload = json.dumps({"status": "error", "error": str(e)}, ensure_ascii=False)
+        return {"messages": [ToolMessage(content=payload, tool_call_id=err_id or f"tool-{uuid.uuid4()}")]}
 
 
 def router(state: AgentState):

@@ -4,7 +4,25 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+
+# Minimum length for an agent's system instructions. The UI documented this rule
+# and showed it in the story, but nothing enforced it on either side, so a
+# one-word behaviour spec produced a perfectly valid agent (BUG-U07). Measured
+# after stripping, so whitespace cannot pad a value to length.
+# Keep in sync with MIN_INSTRUCTIONS_CHARS in src/components/agents/CreateAgentModal.jsx.
+MIN_SYSTEM_PROMPT_CHARS = 10
+
+
+def _validate_system_prompt(value: str) -> str:
+    """Reject instructions that are blank or shorter than the documented minimum."""
+    text = (value or "").strip()
+    if len(text) < MIN_SYSTEM_PROMPT_CHARS:
+        raise ValueError(
+            f"System instructions must be at least {MIN_SYSTEM_PROMPT_CHARS} characters."
+        )
+    return text
 
 
 # ─── Request schemas ──────────────────────────────────────────────────────────
@@ -19,11 +37,22 @@ class CreateAgentRequest(BaseModel):
     )
     system_prompt: str = Field(
         ...,
+        min_length=MIN_SYSTEM_PROMPT_CHARS,
         description=(
             "Static instructions that define the agent's core persona and behavior. "
             "This text is never auto-modified by the Trainer."
         ),
     )
+
+    @field_validator("name")
+    @classmethod
+    def _name_not_blank(cls, v: str) -> str:
+        text = (v or "").strip()
+        if not text:
+            raise ValueError("Name is required.")
+        return text
+
+    _check_system_prompt = field_validator("system_prompt")(_validate_system_prompt)
 
 
 class UpdateAgentRequest(BaseModel):
@@ -33,6 +62,15 @@ class UpdateAgentRequest(BaseModel):
     description: Optional[str] = Field(None, description="New short description")
     system_prompt: Optional[str] = Field(None, description="New system instructions")
     learned_behavior: Optional[str] = Field(None, description="Manually edited learned behavior text")
+
+    @field_validator("system_prompt")
+    @classmethod
+    def _check_system_prompt(cls, v: Optional[str]) -> Optional[str]:
+        # A PATCH that omits the field leaves it untouched; one that sends it
+        # must still satisfy the minimum.
+        if v is None:
+            return v
+        return _validate_system_prompt(v)
 
 
 class ChatRequest(BaseModel):
@@ -89,6 +127,9 @@ class AgentListItem(BaseModel):
     )
     trainer_last_run_at: Optional[datetime] = Field(
         None, description="Timestamp of the Trainer's last processing run for this agent"
+    )
+    created_at: Optional[datetime] = Field(
+        None, description="Creation timestamp (UTC). Rendered in the Edit modal."
     )
     document_count: int = Field(
         0, description="Number of documents uploaded to this agent's knowledge base"

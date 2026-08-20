@@ -7,6 +7,7 @@ import { splitSupportedDocumentFiles } from '@/utils/documentFiles'
 import ErrorToast from '@/components/common/ErrorToast'
 import { useErrorToast } from '@/hooks/useErrorToast'
 import styles from '@/app/consultation-agent/page.module.css'
+import { isCeoRole } from '@/utils/scopes'
 
 const SCOPE_OPTIONS = [
   { key: 'public',   icon: 'fa-globe',            labelKey: 'scopePublic',   descKey: 'scopePublicDesc'   },
@@ -70,9 +71,12 @@ function friendlyUploadError(error, filename, isArabic) {
     : 'We couldn’t upload your document. Please try again.'
 }
 
+// Resolve the display label from SCOPE_OPTIONS rather than deriving the i18n
+// key from the scope value: the stored value is still 'minister' but its key
+// was renamed to 'scopeCeo' in the rebrand, so a derived key misses.
 function getScopeLabel(strings, scopeKey) {
-  const key = `scope${scopeKey.charAt(0).toUpperCase()}${scopeKey.slice(1)}`
-  return strings[key] || scopeKey
+  const option = SCOPE_OPTIONS.find((opt) => opt.key === scopeKey)
+  return (option && strings[option.labelKey]) || scopeKey
 }
 
 export default function ConsultationUploadModal({
@@ -89,7 +93,7 @@ export default function ConsultationUploadModal({
   // CEO-role users can only upload to Private or Public — the CEO-scoped
   // option is hidden from their picker. ('minister' is the stored role and
   // scope value; only the label changed — see the rebrand plan.)
-  const isCeo = user?.role === 'minister'
+  const isCeo = isCeoRole(user?.role)
   const visibleScopeOptions = useMemo(
     () => SCOPE_OPTIONS.filter((opt) => !(isCeo && opt.key === 'minister')),
     [isCeo],
@@ -149,6 +153,10 @@ export default function ConsultationUploadModal({
         const friendly = friendlyUploadError(err.error, err.filename, isArabic)
         return `"${err.filename}": ${friendly}`
       }
+      case 'multipleFileErrors':
+        return isArabic
+          ? `تعذّر رفع ${err.count} ملفات. السبب موضّح بجانب كل ملف أدناه.`
+          : `${err.count} files could not be uploaded. The reason for each is shown below.`
       default:
         return null
     }
@@ -367,6 +375,12 @@ export default function ConsultationUploadModal({
       const kept = prev.filter(d => !(retriedNames.has(d.name) && d.ok === false))
       return [...kept, ...results]
     })
+    // Summarise after the loop: setUploadError inside it kept only whichever
+    // file happened to fail last (BUG-C09).
+    const failures = results.filter(r => !r.ok)
+    if (failures.length > 1) {
+      setUploadError({ kind: 'multipleFileErrors', count: failures.length })
+    }
     setSuccessCount(prev => prev + results.filter(r => r.ok).length)
     setFailedFiles(nextFailedFiles)
     setUploading(false)
@@ -502,8 +516,8 @@ export default function ConsultationUploadModal({
             <i className="fas fa-circle-check" aria-hidden="true" />
             <span>
               {successCount === 1
-                ? `Document added to knowledge base (${strings[`scope${selectedScope.charAt(0).toUpperCase() + selectedScope.slice(1)}`]}).`
-                : `${successCount} documents added to knowledge base (${strings[`scope${selectedScope.charAt(0).toUpperCase() + selectedScope.slice(1)}`]}).`}
+                ? `Document added to knowledge base (${selectedScopeLabel}).`
+                : `${successCount} documents added to knowledge base (${selectedScopeLabel}).`}
             </span>
           </div>
         )}
@@ -632,6 +646,13 @@ export default function ConsultationUploadModal({
                   <span className={styles.docChunks}>
                     {doc.chunks} sections indexed
                   </span>
+                )}
+                {/* Each failure carries its own reason and the two causes need
+                    different remedies (re-export the PDF vs add content to the
+                    document). Only the last file's message reached the banner,
+                    so the rest were unexplained (BUG-C09). */}
+                {!doc.ok && doc.errorMessage && (
+                  <span className={styles.docError}>{doc.errorMessage}</span>
                 )}
               </div>
             ))}

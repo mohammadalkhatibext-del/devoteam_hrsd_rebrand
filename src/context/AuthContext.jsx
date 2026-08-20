@@ -6,6 +6,10 @@ import { createContext, useContext, useState } from 'react'
 const TOKEN_KEY = 'dvt_auth_token'
 const USER_KEY  = 'dvt_auth_user'
 
+// Long enough for the indicator to register as feedback, short enough not to
+// feel like a stall. Signing out is instantaneous otherwise.
+const LOGOUT_TRANSITION_MS = 450
+
 const AuthContext = createContext(null)
 
 function readStoredUser() {
@@ -50,11 +54,22 @@ export function AuthProvider({ children }) {
     return { success: true }
   }
 
+  // Logout used to clear storage and swap the tree in under 600ms with no
+  // acknowledgement at all — no indicator, no URL change (BUG-N11). The brief
+  // flag gives the action a visible response; Root redirects to /login once the
+  // session is gone, which also stops a post-logout reload from landing on a
+  // protected path that silently renders the sign-in form.
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
+
   const logout = () => {
-    localStorage.removeItem(TOKEN_KEY)
-    localStorage.removeItem(USER_KEY)
-    setToken('')
-    setUser(null)
+    setIsLoggingOut(true)
+    window.setTimeout(() => {
+      localStorage.removeItem(TOKEN_KEY)
+      localStorage.removeItem(USER_KEY)
+      setToken('')
+      setUser(null)
+      setIsLoggingOut(false)
+    }, LOGOUT_TRANSITION_MS)
   }
 
   // Display name shown in the sidebar / header. Falls back to the SSO-style
@@ -62,7 +77,7 @@ export function AuthProvider({ children }) {
   const username = user?.display_name || user?.sso_subject || ''
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, token, user, username, login, logout }}>
+    <AuthContext.Provider value={{ isAuthenticated, token, user, username, login, logout, isLoggingOut }}>
       {children}
     </AuthContext.Provider>
   )

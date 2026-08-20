@@ -338,6 +338,48 @@
   font-weight: 400;
 }
 
+/* ── Collapsible section header (BUG-N05) ─────────────────────────────── */
+
+.sectionToggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  text-align: start;
+}
+
+.sectionToggle:hover { color: var(--color-ink); }
+
+.sectionToggle:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.sectionChevron {
+  flex-shrink: 0;
+  font-size: 0.6em;
+  opacity: 0.8;
+  /* The chevron encodes open/closed, not direction of travel, so it must not
+     be mirrored in RTL the way a layout-facing glyph would be. */
+  transition: transform var(--t-fast);
+}
+
+.sectionCount {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+
 .chatMoreBtn {
   width: 32px;
   height: 32px;
@@ -489,8 +531,35 @@
   border-radius: var(--radius-sm);
   color: var(--color-ink-muted);
   font-size: 0.86rem;
-  padding: 8px 10px;
+  padding: 10px;
   background: var(--color-sand-deep, #efeeee);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.emptyAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: none;
+  border-radius: var(--btn-radius);
+  background: var(--btn-fill);
+  color: var(--btn-ink);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: var(--btn-weight);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.emptyAction:hover { background: var(--btn-fill-hover); }
+
+.emptyAction:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
 }
 
 .profileButton {
@@ -838,5 +907,8 @@
 /* ── RTL ─────────────────────────────────────────────────────── */
 /* The bubble grows out of the rail's own corner, which swaps sides. */
 :global([dir='rtl']) .sidebar.open .surface { transform-origin: top right; }
-/* The glyph depicts a panel on the leading edge — mirror it with the layout. */
-:global([dir='rtl']) .pinBtn i { transform: scaleX(-1); }
+/* The glyph depicts a panel on the leading edge — mirror it with the layout.
+   Scoped to that one glyph: .pinBtn is also worn by the New-chat button, and a
+   pen has a natural handedness, so mirroring it reads as a drawing error rather
+   than as a direction change (BUG-U10). */
+:global([dir='rtl']) .pinBtn :global(.fa-table-columns) { transform: scaleX(-1); }

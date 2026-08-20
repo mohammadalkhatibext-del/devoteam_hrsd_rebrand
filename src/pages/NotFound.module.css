@@ -1,98 +1,184 @@
-/* src/pages/NotFound.module.css */
+/* src/pages/NotFound.module.css
+   Shell mirrors .page / .chatPane / .welcomeGlow in src/app/page.module.css so
+   this route sits inside the same frame as the Assistant and Consultation
+   heroes rather than reading as a separate error screen. */
+
 .page {
+  /* flex:1 is what makes the vertical centring real. The route viewport is a
+     flex column, so without it the page only grows to its content height and
+     `align-items: center` has nothing to centre within. */
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  padding: 12px;
+  /* Recessed gutter, matching every other page so the floating sidebar reads
+     consistently against it. */
+  background: var(--color-sand-deep);
+  overflow: hidden;
+}
+
+.pane {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--color-sand, #fff);
+  border: 1px solid var(--color-sand-border, #e2e1e1);
+  border-radius: var(--radius-lg, 20px);
+  box-shadow: var(--shadow-sm);
+}
+
+/* The hero bloom, centred on the message rather than on a composer. Stop values
+   are lifted verbatim from .welcomeGlow — a single wide falloff reads as an even
+   halo instead of stacked ellipses. */
+.glow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(52% 62% at 50% 50%,
+    rgba(248, 72, 94, 0.15) 0%,
+    rgba(248, 72, 94, 0.10) 26%,
+    rgba(248, 72, 94, 0.055) 48%,
+    rgba(248, 72, 94, 0.022) 68%,
+    rgba(248, 72, 94, 0.006) 85%,
+    rgba(248, 72, 94, 0) 100%);
+  animation: glowFloat 10s ease-in-out infinite;
+  /* Own compositor layer — keeps the animated bloom from forcing full-page
+     repaints (observed compositor stalls on Windows). */
+  will-change: transform;
+}
+
+/* Transparent, NOT white: the bar paints above .glow, so an opaque fill would
+   punch a hard-edged rectangle out of the bloom under the logo. .pane already
+   supplies the white. */
+.topBar {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 100%;
-  background: var(--color-sand);
-  padding: 24px;
+  min-height: 176px;
+  padding: 8px 28px;
+  flex-shrink: 0;
+  background: transparent;
+  animation: fadeIn var(--motion-base) var(--motion-ease-soft) both;
 }
 
+.logoLink {
+  display: inline-flex;
+  align-items: center;
+  height: 72px;
+  transition: opacity var(--t-fast);
+}
+
+.logoLink:hover { opacity: 0.8; }
+
+.logoLink:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 4px;
+  border-radius: var(--radius-sm);
+}
+
+.logo {
+  height: 100%;
+  width: auto;
+  object-fit: contain;
+  display: block;
+}
+
+/* Takes the remaining height and centres within it, so the message sits in the
+   optical middle of the pane with the lockup above it. */
 .content {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   text-align: center;
-  max-width: 520px;
-  width: 100%;
+  padding: 0 24px 96px;
   animation: fadeUp 0.5s var(--motion-ease-out) both;
 }
 
-.icon {
-  font-size: 48px;
-  color: var(--color-teal);
-  margin-bottom: 24px;
-  opacity: 0.85;
-  animation: notFoundFloat 6s ease-in-out infinite;
-}
-
-.errorCode {
-  font-size: 140px;
-  font-weight: 700;
-  line-height: 1;
-  margin: 0 0 24px 0;
-  letter-spacing: -6px;
-  background: linear-gradient(135deg, var(--color-teal) 0%, var(--color-gold) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-.divider {
-  width: 48px;
-  height: 3px;
-  background: linear-gradient(90deg, var(--color-teal), var(--color-gold));
-  border-radius: 99px;
-  margin: 0 auto 24px;
-}
-
 .title {
+  margin: 0 0 12px;
   font-size: var(--text-2xl);
   font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--color-ink);
-  margin: 0 0 12px 0;
 }
 
 .description {
-  font-size: var(--text-md);
-  color: var(--color-ink-muted);
-  line-height: 1.7;
-  margin: 0 0 36px 0;
+  margin: 0 0 32px;
   max-width: 380px;
+  font-size: var(--text-md);
+  line-height: 1.7;
+  color: var(--color-ink-muted);
 }
 
+/* Same primary-action tokens every other CTA in the app uses, so the one
+   button on this page is not a fourth variant of the primary button. */
 .button {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  background: var(--color-teal);
-  color: #fff;
-  padding: 13px 28px;
-  border-radius: var(--radius-full);
-  font-size: var(--text-md);
-  font-weight: 500;
+  padding: var(--btn-padding-y) var(--btn-padding-x);
+  border-radius: var(--btn-radius);
+  background: var(--btn-fill);
+  color: var(--btn-ink);
+  font-size: var(--btn-font-size);
+  font-weight: var(--btn-weight);
   text-decoration: none;
-  transition: transform var(--t-base), background var(--t-base), box-shadow var(--t-base);
   box-shadow: 0 4px 16px rgba(214, 51, 74, 0.18);
+  transition: transform var(--t-base), background var(--t-base), box-shadow var(--t-base);
 }
 
 .button:hover {
-  background: var(--color-teal-dark);
+  background: var(--btn-fill-hover);
+  color: var(--btn-ink);
   transform: translateY(-2px);
   box-shadow: 0 8px 24px rgba(214, 51, 74, 0.28);
-  color: #fff;
 }
 
-.button:active {
-  transform: translateY(0);
+.button:active { transform: translateY(0); }
+
+.button:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
 }
 
-@keyframes notFoundFloat {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-10px); }
+/* Defined locally on purpose: CSS Modules scopes every animation-name, so a
+   reference to the global `fadeIn` in globals.css compiles to a hashed name that
+   resolves to nothing and the animation silently does not run. */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes glowFloat {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.05); }
 }
 
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(16px); }
   to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 768px) {
+  .topBar { min-height: 128px; }
+  .logoLink { height: 56px; }
+  .content { padding-bottom: 48px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow { animation: none; }
+  .content { animation: none; }
+  .button:hover { transform: none; }
 }

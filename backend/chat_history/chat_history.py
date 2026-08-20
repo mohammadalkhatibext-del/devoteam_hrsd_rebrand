@@ -11,6 +11,9 @@ Exposes:
   GET /chat-history/threads/{chat_id}
       Ordered messages for one thread, or 404 if chat_id does not
       belong to the caller.
+  PATCH /chat-history/threads/{chat_id}
+      Rename a thread. Renames used to live only in the browser's
+      localStorage, so they were lost on any other device.
 """
 
 from __future__ import annotations
@@ -50,6 +53,10 @@ class ThreadMessage(BaseModel):
     action_type: str | None = None
 
 
+class RenameThreadRequest(BaseModel):
+    title: str
+
+
 class ThreadDetail(BaseModel):
     chat_id: str
     agent_type: str
@@ -85,9 +92,7 @@ async def list_threads(
         WHERE user_id    = :user_id
           AND is_deleted = 0
         GROUP BY chat_id
-        -- Alias, not MAX(created_at): ORA-00935 on TIMESTAMP WITH TIME ZONE.
-        -- See the note in tasks_manager/service.py:list_conversations.
-        ORDER BY last_message_at DESC
+        ORDER BY MAX(created_at) DESC
         """,
         {"user_id": user_id},
     )
@@ -207,3 +212,79 @@ async def delete_thread(
     if not affected:
         raise HTTPException(status_code=404, detail="Thread not found")
     return None
+
+
+# Matches MAX(chat_title) in list_threads and the chat_title column width.
+_TITLE_MAX = 500
+
+
+@router.patch(
+    "/threads/{chat_id}",
+    response_model=ThreadSummary,
+    summary="Rename a chat thread",
+)
+async def rename_thread(
+    chat_id: str,
+    body: RenameThreadRequest,
+    current_user: dict = Depends(get_current_user),
+    conn: Any = Depends(get_db),
+) -> ThreadSummary:
+    """Persist a new title for every row of this thread.
+
+    list_threads reads the title as MAX(chat_title) across the thread's rows, so
+    the update has to cover all of them — setting only one row would leave the
+    old title winning whenever it sorted higher.
+
+    Filtered by user_id so a caller cannot rename another user's thread by
+    guessing a chat_id.
+    """
+    user_id = str(current_user["user_id"])
+
+    title = (body.title or "").strip()
+    if not title:
+        raise HTTPException(status_code=422, detail="Title cannot be empty")
+    title = title[:_TITLE_MAX]
+
+    affected = await execute(
+        conn,
+        """
+        UPDATE chat_history
+        SET chat_title = :title
+        WHERE chat_id = :chat_id
+          AND user_id = :user_id
+          AND is_deleted = 0
+        """,
+        {"title": title, "chat_id": chat_id, "user_id": user_id},
+    )
+    if not affected:
+        raise HTTPException(status_code=404, detail="Thread not found")
+
+    row = await fetchone(
+        conn,
+        """
+        SELECT
+            chat_id,
+            MIN(agent_type)  AS agent_type,
+            MIN(agent_id)    AS agent_id,
+            MAX(chat_title)  AS title,
+            MAX(created_at)  AS last_message_at,
+            COUNT(*)         AS message_count
+        FROM chat_history
+        WHERE chat_id    = :chat_id
+          AND user_id    = :user_id
+          AND is_deleted = 0
+        GROUP BY chat_id
+        """,
+        {"chat_id": chat_id, "user_id": user_id},
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Thread not found")
+
+    return ThreadSummary(
+        chat_id=str(row["chat_id"]),
+        agent_type=str(row["agent_type"] or "general"),
+        agent_id=str(row["agent_id"]) if row.get("agent_id") else None,
+        title=row.get("title"),
+        last_message_at=row["last_message_at"].isoformat() if row.get("last_message_at") else "",
+        message_count=int(row.get("message_count") or 0),
+    )

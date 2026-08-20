@@ -644,11 +644,16 @@ async def serve_document_html(
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  body {{ font-family: Arial, sans-serif; max-width: 900px; margin: 40px auto; padding: 0 20px; color: #1f2a35; line-height: 1.7; }}
-  h1,h2,h3 {{ color: #14573A; }}
+  /* Devoteam palette. These are literals rather than CSS variables because the
+     preview is a standalone document served on its own, with none of the app's
+     stylesheets: --color-ink #3c3c3a, --color-teal #d6334a,
+     --color-sand-border #e2e1e1. The previous brand's green (#14573A and its
+     tints) survived the rebrand here (BUG-C06). */
+  body {{ font-family: Arial, sans-serif; max-width: 900px; margin: 40px auto; padding: 0 20px; color: #3c3c3a; line-height: 1.7; }}
+  h1,h2,h3 {{ color: #d6334a; }}
   table {{ border-collapse: collapse; width: 100%; margin: 1em 0; }}
-  th,td {{ border: 1px solid #cdd5d0; padding: 8px 12px; text-align: left; }}
-  th {{ background: #f0faf4; }}
+  th,td {{ border: 1px solid #e2e1e1; padding: 8px 12px; text-align: left; }}
+  th {{ background: #fdf1f3; }}
   [contenteditable], input, textarea, select, button {{
     pointer-events: none !important;
     -webkit-user-modify: read-only !important;

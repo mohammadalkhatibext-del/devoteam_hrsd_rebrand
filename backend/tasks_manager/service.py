@@ -272,6 +272,12 @@ def _is_pre_execution_statement(text: str) -> bool:
 
 # ─── Hallucinated-success guard ───────────────────────────────────────────────
 
+# Past-tense verbs the model reaches for when it claims a write went through.
+_SUCCESS_VERBS = (
+    "created|added|deleted|completed|removed|updated|marked|reset|restored|"
+    "changed|cancelled|canceled|moved|rescheduled|cleared|uncompleted|unmarked"
+)
+
 _HALLUCINATED_SUCCESS_PATTERNS = (
     # Arabic past-passive "تم/تمت" claims
     re.compile(r'تم[ت]?\s+(تسجيل|إضافة|إنشاء|حذف|تحديث|إلغاء|إكمال|اكتمال)', re.UNICODE),
@@ -280,19 +286,23 @@ _HALLUCINATED_SUCCESS_PATTERNS = (
     re.compile(r'تم[ت]?\s+جدول(?:ة|ت)\s+.*(?:كمنجز|كمنجزة|كمكتمل|كمكتملة)', re.UNICODE),
     re.compile(r'تم[ت]?\s+وضع\s+علام(?:ة|ه)\s+.*(?:منجز|مكتمل|مكتملة|مكتمل[ة]?)', re.UNICODE),
     re.compile(r'تم[ت]?\s+اعتبار(?:ها|ه)?\s+.*(?:منجز|مكتمل|مكتملة)', re.UNICODE),
-    # English "I've created/added/deleted/completed..."
+    # English "I've created/added/deleted/reset/completed..."
+    #
+    # The verb list has to cover the un-complete vocabulary too ("reset",
+    # "restored", "changed"); without it a false "I have reset all completed
+    # tasks back to pending" sailed past every guard (BUG-T02).
     re.compile(
-        r"\bi(?:'ve| have)\s+(created|added|deleted|completed|removed|updated|marked)",
+        r"\bi(?:'ve| have)\s+(" + _SUCCESS_VERBS + r")",
         re.IGNORECASE,
     ),
-    # English "The task has been created/added/deleted..."
+    # English "The task has been created/added/deleted/reset..."
     re.compile(
-        r"\bhas been\s+(created|added|deleted|completed|removed|updated)",
+        r"\b(?:has|have)\s+been\s+(" + _SUCCESS_VERBS + r")",
         re.IGNORECASE,
     ),
-    # English "Successfully created/added/deleted..."
+    # English "Successfully created/added/deleted/reset..."
     re.compile(
-        r"\bsuccessfully\s+(created|added|deleted|completed|removed|updated)",
+        r"\bsuccessfully\s+(" + _SUCCESS_VERBS + r")",
         re.IGNORECASE,
     ),
     # English "Done. The task..."
@@ -324,11 +334,17 @@ def _looks_like_write_intent(user_input: str) -> bool:
     return any(p.search(t) for p in _WRITE_INTENT_PATTERNS)
 
 
+# Bulk tools report how many rows they actually touched. A zero here means the
+# filter matched nothing (or every row failed), so any "I reset them all" reply
+# is false and must be replaced.
+_BULK_WRITE_COUNTS = ("deleted_count", "updated_count", "completed_count")
+
+
 def _blocked_write_outcome(tool_payloads: list) -> str | None:
     """Return a blocking outcome code when tool results indicate no write occurred.
 
-    Used to prevent false "created/updated" assistant replies when the underlying
-    tool explicitly reported a non-success write outcome.
+    Used to prevent false "created/updated/deleted" assistant replies when the
+    underlying tool explicitly reported a non-success write outcome.
     """
     for p in tool_payloads:
         if not isinstance(p, dict):
@@ -345,7 +361,62 @@ def _blocked_write_outcome(tool_payloads: list) -> str | None:
                 created_count = None
             if created_count == 0:
                 return "duplicate_exists"
+
+        # ── Tool raised, or the tool name did not exist ────────────────────
+        if status == "error" or p.get("error"):
+            return "write_failed"
+
+        # ── Single-row write that matched nothing ──────────────────────────
+        # DBTaskStore answers a stale/wrong task_id with updated/deleted False.
+        # Without this branch the agent narrated the edit as done (BUG-T02).
+        if status in _router._FAILED_WRITE_STATUSES:
+            return "write_missed"
+        for key in ("updated", "deleted"):
+            if key in p and not p[key]:
+                return "write_missed"
+
+        # ── Bulk write that touched no rows ────────────────────────────────
+        for count_key in _BULK_WRITE_COUNTS:
+            if count_key not in p:
+                continue
+            try:
+                n = int(p.get(count_key) or 0)
+            except (TypeError, ValueError):
+                continue
+            if n == 0:
+                return "write_missed"
     return None
+
+
+def _any_write_succeeded(tool_payloads: list) -> bool:
+    """Return True when at least one tool result shows a row was actually written.
+
+    Used to keep the deterministic "nothing changed" override off turns where
+    part of the work did land — there the model's own summary is more accurate
+    than a blanket failure message.
+    """
+    for p in tool_payloads:
+        if not isinstance(p, dict):
+            continue
+        if p.get("updated") is True or p.get("deleted") is True:
+            return True
+        for count_key in _BULK_WRITE_COUNTS + ("count",):
+            try:
+                if int(p.get(count_key) or 0) > 0:
+                    return True
+            except (TypeError, ValueError):
+                continue
+        # create_task returns the new row with no updated/deleted flag.
+        status = str(p.get("status") or "").strip().lower()
+        if (p.get("task_id")
+                and "updated" not in p
+                and "deleted" not in p
+                and not p.get("warning")
+                and not p.get("error")
+                and status not in _router._FAILED_WRITE_STATUSES
+                and status not in {"duplicate_exists", "conflict_detected"}):
+            return True
+    return False
 
 
 def _deterministic_blocked_write_reply(user_input: str, blocked_code: str) -> str:
@@ -359,6 +430,26 @@ def _deterministic_blocked_write_reply(user_input: str, blocked_code: str) -> st
         if is_ar:
             return "لم يتم إنشاء المهام بسبب تعارض في الأوقات بين المهام المطلوبة."
         return "No tasks were created because there is a time conflict between the requested tasks."
+    if blocked_code == "write_failed":
+        if is_ar:
+            return (
+                "حدث خطأ أثناء تنفيذ العملية ولم يتم تغيير أي مهمة. "
+                "يرجى المحاولة مرة أخرى."
+            )
+        return (
+            "Something went wrong while applying that change, so no task was "
+            "modified. Please try again."
+        )
+    if blocked_code == "write_missed":
+        if is_ar:
+            return (
+                "لم يتم تغيير أي مهمة — لم أعثر على مهمة مطابقة لطلبك. "
+                "يرجى التحقق من اسم المهمة أو تاريخها والمحاولة مرة أخرى."
+            )
+        return (
+            "No task was changed — I couldn't find a task matching that request. "
+            "Please check the task title or date and try again."
+        )
     if is_ar:
         return "لم يتم تنفيذ العملية كما طُلب."
     return "The requested write action was not applied."
@@ -514,12 +605,15 @@ def _is_prompt_leak(text: str) -> bool:
 
 
 def _prompt_leak_fallback_reply(user_input: str) -> str:
+    """User-facing text for a reply that failed the output-safety gate.
+
+    Deliberately says nothing about response formats or internal payloads: the
+    user did nothing wrong and cannot act on that detail. It reads as a plain
+    retry prompt (BUG-T12).
+    """
     if _is_arabic_text(user_input):
-        return "أعتذر، ظهر نص داخلي غير مخصص للمستخدم. أستطيع المساعدة فقط في إدارة المهام. الرجاء إعادة طلبك بصيغة مهمة."
-    return (
-        "Sorry, an internal response format appeared by mistake. "
-        "I can only help with task management, so please rephrase your request as a task action."
-    )
+        return "تعذّر عليّ إكمال هذا الطلب. يرجى المحاولة مرة أخرى."
+    return "I wasn't able to complete that request. Please try again."
 
 
 # ─── Garbage response guard ───────────────────────────────────────────────────
@@ -718,6 +812,31 @@ class ConversationMemory:
             entry["id"] = tool_call_id
         self._messages.append(entry)
 
+    def prune_tool_results(self, keep_last: int) -> None:
+        """Drop all but the most recent `keep_last` tool results from the replay buffer.
+
+        format_messages() replays every stored tool result as a *user* turn
+        ("Tool execution result: {...}"). A few list_tasks calls into a
+        conversation, the transcript is mostly near-identical JSON blobs
+        attributed to the user, and the model starts echoing raw JSON back
+        instead of answering — which the output guard then has to replace with
+        a fallback, and shortly after the turn fails outright (BUG-T12).
+
+        Stale results carry no value either: the system prompt requires a fresh
+        list_tasks call for live state on every request, and a separate guard
+        explicitly tells the model not to infer task state from history.
+
+        Only the in-process buffer is pruned; chat_history in Oracle keeps the
+        full record.
+        """
+        if keep_last < 0:
+            keep_last = 0
+        tool_positions = [i for i, m in enumerate(self._messages) if m.get("type") == "tool"]
+        if len(tool_positions) <= keep_last:
+            return
+        drop = set(tool_positions[:len(tool_positions) - keep_last])
+        self._messages = [m for i, m in enumerate(self._messages) if i not in drop]
+
     def trim(self, max_chars: int, reserve_chars: int = 0) -> None:
         """Trim oldest messages from the in-memory cache to stay within context budget."""
         if not self._messages:
@@ -820,12 +939,7 @@ async def list_conversations(
           AND agent_type = 'tasks'
           AND is_deleted = 0
         GROUP BY chat_id
-        -- Order by the select alias, not MAX(created_at). CREATED_AT is
-        -- TIMESTAMP WITH TIME ZONE, and Oracle's internal rewrite of an
-        -- aggregate over that type inside ORDER BY trips its nesting limit:
-        -- ORA-00935 "group function is nested too deeply". The alias is
-        -- already the same MAX(), so ordering is unchanged.
-        ORDER BY updated_at DESC
+        ORDER BY MAX(created_at) DESC
         """,
         {"user_id": user_id},
     )
@@ -1270,6 +1384,13 @@ async def run_agent(
     # Load full conversation history into the in-process buffer
     await memory.load(conn, user_id, chat_id)
 
+    # Tool results are pruned before the char-budget trim: they are the bulk of
+    # a long tasks conversation and the part that degrades the model fastest.
+    # Keeping the last few preserves the immediate context of the previous turn
+    # (e.g. "delete the second one") without replaying the whole history.
+    MAX_TOOL_RESULTS_IN_CONTEXT = 4
+    memory.prune_tool_results(MAX_TOOL_RESULTS_IN_CONTEXT)
+
     MAX_CONTEXT_CHARS = 300_000
     memory.trim(MAX_CONTEXT_CHARS, reserve_chars=len(user_input))
 
@@ -1499,6 +1620,17 @@ async def run_agent(
         prompt = _duplicate_choice_prompt(user_input, dup_payload)
         await memory.add_ai(conn, user_id, chat_id, prompt)
         return prompt
+
+    # A write tool that reported "nothing matched" or "I raised" is definitive:
+    # whatever prose the model produced about it is wrong, and matching that
+    # prose against a phrase list is exactly how BUG-T02 slipped through
+    # ("I have reset ..." was not in the list). Override unconditionally when
+    # no write landed at all.
+    if (blocked_code in {"write_missed", "write_failed"}
+            and not _any_write_succeeded(tool_payloads_this_turn)):
+        corrected = _deterministic_blocked_write_reply(user_input, blocked_code)
+        await memory.add_ai(conn, user_id, chat_id, corrected)
+        return corrected
 
     # If tool results show other blocked writes (e.g. intra-batch time conflict),
     # never let a model-generated "success" phrase reach the user.

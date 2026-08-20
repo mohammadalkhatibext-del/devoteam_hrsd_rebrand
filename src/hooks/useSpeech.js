@@ -18,6 +18,12 @@ const SpeechRecognition =
 const ARABIC_STT_LANG = 'ar-SA'
 const ENGLISH_STT_LANG = 'en-US'
 
+// Silence thresholds that close a dictation session. The initial window is
+// longer because it covers "the user hasn't started talking yet"; once speech
+// has been heard, a shorter gap reads as "they've finished".
+const INITIAL_SILENCE_MS = 5000
+const SILENCE_AFTER_SPEECH_MS = 3000
+
 function getUiSpeechLang(isArabic) {
   return isArabic ? ARABIC_STT_LANG : ENGLISH_STT_LANG
 }
@@ -209,6 +215,18 @@ export function useSpeech() {
 
     let finalTranscript = ''
 
+    // Auto-stop on silence. The timer used to be armed only inside onresult,
+    // so a session that never heard a single word never scheduled a stop — and
+    // with continuous=true the browser does not close it either, leaving the
+    // microphone live indefinitely. Arm it once up front and re-arm on every
+    // result, so both "never spoke" and "stopped speaking" close the session.
+    const armSilenceTimer = (delayMs) => {
+      if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
+      silenceTimerRef.current = setTimeout(() => {
+        try { recognition.stop() } catch { /* noop */ }
+      }, delayMs)
+    }
+
     recognition.onresult = (event) => {
       let interim = ''
       for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -225,10 +243,7 @@ export function useSpeech() {
 
       setTranscript((finalTranscript + interim).trim())
 
-      if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
-      silenceTimerRef.current = setTimeout(() => {
-        try { recognition.stop() } catch { /* noop */ }
-      }, 3000)
+      armSilenceTimer(SILENCE_AFTER_SPEECH_MS)
     }
 
     recognition.onerror = (event) => {
@@ -263,6 +278,10 @@ export function useSpeech() {
     startAudioMonitor()
     try {
       recognition.start()
+      // Opening window before any speech is heard — longer than the
+      // between-phrases window so a user who takes a moment to start talking
+      // isn't cut off mid-thought.
+      armSilenceTimer(INITIAL_SILENCE_MS)
     } catch {
       setIsListening(false)
       stopAudioMonitor()

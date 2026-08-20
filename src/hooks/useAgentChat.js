@@ -10,6 +10,7 @@ import { triggerTitleGeneration } from '@/services/chatTitleGenerator'
 import { encodeDocumentId } from '@/utils/documentIds'
 import { useLanguage } from '@/context/LanguageContext'
 import { localizeError } from '@/utils/errorMessages'
+import { parseBackendDate } from '@/utils/backendDates'
 
 /**
  * SSE-backed chat hook for a single My Agents session.
@@ -54,6 +55,20 @@ export function useAgentChat(agentId, { initialChatId = null, agentName = '' } =
   const [isLoading, setIsLoading] = useState(false)
   const [chatId, setChatId]       = useState(initialChatId)
 
+  // The id of a conversation THIS hook created, and the only thing the parent
+  // may mirror into ?thread=.
+  //
+  // The parent used to push `chatId` into the URL whenever it disagreed with
+  // ?thread=. That made the URL and this state two writers of the same value,
+  // each one render behind the other, so switching threads from the sidebar
+  // deadlocked into a flip-flop: the URL said T2, the effect wrote back the
+  // still-stale T1, the hook loaded T1 and set chatId to T2, the effect wrote
+  // T2 … forever, and the user saw the two conversations strobe.
+  //
+  // Only a freshly minted id needs to reach the URL. When the URL is the one
+  // driving, this stays null and the hook simply follows.
+  const [mintedChatId, setMintedChatId] = useState(null)
+
   // Persist to localStorage. Writes only stable messages (no streaming placeholders).
   const persist = useCallback((id, msgs) => {
     const hasUserMessage = Array.isArray(msgs) && msgs.some(m => m.role === 'user')
@@ -80,6 +95,10 @@ export function useAgentChat(agentId, { initialChatId = null, agentName = '' } =
       chatIdRef.current     = initialChatId
       return
     }
+
+    // Not ours — the URL (a sidebar click, a deep link) is driving. Drop any
+    // pending sync so the parent does not overwrite the thread we are loading.
+    setMintedChatId(null)
 
     const saved = readChatThread(initialChatId)
     const last = saved[saved.length - 1]
@@ -118,7 +137,7 @@ export function useAgentChat(agentId, { initialChatId = null, agentName = '' } =
               role: 'file',
               fileName: parsed.filename,
               documentId: encodeDocumentId(rawId),
-              timestamp: m.created_at ? new Date(m.created_at) : new Date(),
+              timestamp: parseBackendDate(m.created_at),
             })
           }
           continue
@@ -128,7 +147,7 @@ export function useAgentChat(agentId, { initialChatId = null, agentName = '' } =
           id: idx + 1,
           role: m.role === 'assistant' ? 'agent' : m.role,
           content: m.content,
-          timestamp: m.created_at ? new Date(m.created_at) : new Date(),
+          timestamp: parseBackendDate(m.created_at),
         })
       }
       return out
@@ -207,6 +226,7 @@ export function useAgentChat(agentId, { initialChatId = null, agentName = '' } =
       selfMintedChatIdsRef.current.add(localId)
       chatIdRef.current = localId
       setChatId(localId)
+      setMintedChatId(localId)
     }
 
     inFlightRef.current = true
@@ -320,6 +340,7 @@ export function useAgentChat(agentId, { initialChatId = null, agentName = '' } =
         selfMintedChatIdsRef.current.add(chat_id)
         chatIdRef.current = chat_id
         setChatId(chat_id)
+        setMintedChatId(chat_id)
 
         const finalMessages = [
           ...messagesBefore,
@@ -438,6 +459,7 @@ export function useAgentChat(agentId, { initialChatId = null, agentName = '' } =
         selfMintedChatIdsRef.current.add(chat_id)
         chatIdRef.current = chat_id
         setChatId(chat_id)
+        setMintedChatId(chat_id)
 
         const finalMessages = [
           { id: asstMsgId, role: 'agent', content: partialContent, streaming: false, messageId: message_id, timestamp: new Date() },
@@ -468,5 +490,5 @@ export function useAgentChat(agentId, { initialChatId = null, agentName = '' } =
     hasGreetedRef.current = false
   }, [])
 
-  return { messages, sendMessage, greet, isLoading, chatId, clearMessages, stop, regenerate }
+  return { messages, sendMessage, greet, isLoading, chatId, mintedChatId, clearMessages, stop, regenerate }
 }
